@@ -103,6 +103,11 @@ func TestDocsMatchExporter(t *testing.T) {
 		"iceberg-table-health.json",
 		"iceberg-table.json",
 		"iceberg-namespace.json",
+		"iceberg-namespace-overview.json",
+		"iceberg-freshness.json",
+		"iceberg-compaction.json",
+		"iceberg-capacity.json",
+		"iceberg-write-profile.json",
 		"iceberg.rules.yaml",
 		"ScanReport",
 	} {

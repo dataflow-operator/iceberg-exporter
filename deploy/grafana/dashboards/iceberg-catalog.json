@@ -55,6 +55,66 @@
       "tooltip": "",
       "type": "link",
       "url": "/d/iceberg-namespace"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Namespace",
+      "tooltip": "",
+      "type": "link",
+      "url": "/d/iceberg-namespace-overview"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Свежесть",
+      "tooltip": "",
+      "type": "link",
+      "url": "/d/iceberg-freshness"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Компакция",
+      "tooltip": "",
+      "type": "link",
+      "url": "/d/iceberg-compaction"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Рост",
+      "tooltip": "",
+      "type": "link",
+      "url": "/d/iceberg-capacity"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Профиль записи",
+      "tooltip": "",
+      "type": "link",
+      "url": "/d/iceberg-write-profile"
     }
   ],
   "panels": [
@@ -100,15 +160,15 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 4,
-        "w": 4,
+        "h": 5,
+        "w": 3,
         "x": 0,
         "y": 1
       },
       "id": 2,
       "options": {
-        "colorMode": "value",
-        "graphMode": "area",
+        "colorMode": "background",
+        "graphMode": "none",
         "justifyMode": "auto",
         "orientation": "auto",
         "reduceOptions": {
@@ -161,21 +221,22 @@
                 "value": 180
               }
             ]
-          }
+          },
+          "max": 300,
+          "min": 0
         },
         "overrides": []
       },
       "gridPos": {
-        "h": 4,
-        "w": 5,
-        "x": 4,
+        "h": 5,
+        "w": 4,
+        "x": 8,
         "y": 1
       },
       "id": 3,
       "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
+        "minVizHeight": 75,
+        "minVizWidth": 75,
         "orientation": "auto",
         "reduceOptions": {
           "calcs": [
@@ -184,7 +245,9 @@
           "fields": "",
           "values": false
         },
-        "textMode": "value_and_name"
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "sizing": "auto"
       },
       "targets": [
         {
@@ -201,7 +264,7 @@
         }
       ],
       "title": "Возраст списка",
-      "type": "stat"
+      "type": "gauge"
     },
     {
       "datasource": {
@@ -228,16 +291,15 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 4,
-        "w": 5,
-        "x": 9,
+        "h": 5,
+        "w": 4,
+        "x": 12,
         "y": 1
       },
       "id": 4,
       "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
+        "minVizHeight": 75,
+        "minVizWidth": 75,
         "orientation": "auto",
         "reduceOptions": {
           "calcs": [
@@ -246,7 +308,9 @@
           "fields": "",
           "values": false
         },
-        "textMode": "value_and_name"
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "sizing": "auto"
       },
       "targets": [
         {
@@ -263,14 +327,14 @@
         }
       ],
       "title": "Возраст HEAD",
-      "type": "stat"
+      "type": "gauge"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Глобальная очередь file-level скана. Табличные серии при этом отдаются из кэша.",
+      "description": "Ноль не норма и не авария: в проде очередь живёт около 100–250. Красный ноль не ставится. История — панель «Очередь manifest entries».",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -283,23 +347,32 @@
               {
                 "color": "green",
                 "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 250
+              },
+              {
+                "color": "red",
+                "value": 1000
               }
             ]
-          }
+          },
+          "max": 1000,
+          "min": 0
         },
         "overrides": []
       },
       "gridPos": {
-        "h": 4,
-        "w": 5,
-        "x": 14,
+        "h": 5,
+        "w": 4,
+        "x": 16,
         "y": 1
       },
       "id": 5,
       "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
+        "minVizHeight": 75,
+        "minVizWidth": 75,
         "orientation": "auto",
         "reduceOptions": {
           "calcs": [
@@ -308,7 +381,9 @@
           "fields": "",
           "values": false
         },
-        "textMode": "value_and_name"
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "sizing": "auto"
       },
       "targets": [
         {
@@ -325,7 +400,7 @@
         }
       ],
       "title": "Очередь манифестов",
-      "type": "stat"
+      "type": "gauge"
     },
     {
       "datasource": {
@@ -351,21 +426,22 @@
                 "value": 0.05
               }
             ]
-          }
+          },
+          "max": 0.1,
+          "min": 0
         },
         "overrides": []
       },
       "gridPos": {
-        "h": 4,
-        "w": 5,
-        "x": 19,
+        "h": 5,
+        "w": 4,
+        "x": 20,
         "y": 1
       },
       "id": 6,
       "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
+        "minVizHeight": 75,
+        "minVizWidth": 75,
         "orientation": "auto",
         "reduceOptions": {
           "calcs": [
@@ -374,7 +450,9 @@
           "fields": "",
           "values": false
         },
-        "textMode": "value_and_name"
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "sizing": "auto"
       },
       "targets": [
         {
@@ -391,7 +469,7 @@
         }
       ],
       "title": "Доля таблиц с ошибкой",
-      "type": "stat"
+      "type": "gauge"
     },
     {
       "collapsed": false,
@@ -399,7 +477,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 5
+        "y": 14
       },
       "id": 7,
       "panels": [],
@@ -441,7 +519,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 6
+        "y": 15
       },
       "id": 8,
       "options": {
@@ -521,7 +599,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 6
+        "y": 15
       },
       "id": 9,
       "options": {
@@ -560,7 +638,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 14
+        "y": 23
       },
       "id": 10,
       "panels": [],
@@ -602,7 +680,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 15
+        "y": 24
       },
       "id": 11,
       "options": {
@@ -694,7 +772,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 15
+        "y": 24
       },
       "id": 12,
       "options": {
@@ -733,7 +811,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 32
       },
       "id": 13,
       "panels": [],
@@ -775,7 +853,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 24
+        "y": 33
       },
       "id": 14,
       "options": {
@@ -847,7 +925,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 24
+        "y": 33
       },
       "id": 15,
       "options": {
@@ -879,6 +957,163 @@
       ],
       "title": "Доля таблиц с ошибкой scrape",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Полоса 0/1 за выбранное окно. Рядом stat остаётся порогом 1.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 70,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "down",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "up",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 5,
+        "x": 3,
+        "y": 1
+      },
+      "id": 30,
+      "options": {
+        "alignValue": "left",
+        "mergeValues": true,
+        "rowHeight": 0.9,
+        "showValue": "auto",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "max by (exported_namespace, catalog, type) (iceberg_catalog_up{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\"})",
+          "instant": false,
+          "range": true,
+          "refId": "A",
+          "legendFormat": "{{catalog}} {{type}}"
+        }
+      ],
+      "title": "Каталог up за окно",
+      "type": "state-timeline"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Таблицы, у которых stage равен 1. Доля 2/7468 на gauge выглядит как ноль.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^table$"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Таблица",
+                    "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__data.fields.exported_namespace}&var-catalog=${__data.fields.catalog}&var-ref=${__data.fields.ref}&var-namespace=${__data.fields.namespace}&var-table=${__data.fields.table}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "id": 31,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "max by (exported_namespace, catalog, ref, namespace, table, stage) (iceberg_table_scrape_error{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"} == 1)",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "title": "Таблицы с ошибкой scrape",
+      "type": "table"
     }
   ],
   "refresh": "1m",
@@ -911,7 +1146,7 @@
         "definition": "label_values({__name__=~\"iceberg_catalog_up|iceberg_table_records\"}, exported_namespace)",
         "hide": 0,
         "includeAll": true,
-        "label": "exported_namespace",
+        "label": "namespace Iceberg",
         "multi": true,
         "name": "exported_namespace",
         "options": [],

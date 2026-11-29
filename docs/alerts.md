@@ -4,6 +4,8 @@
 
 На всех дашбордах переменная `ref` по умолчанию `main`, чтобы feature-ветки не занимали top-N. Job target `up` называется `iceberg-exporter`.
 
+Prometheus при конфликте с лейблом таргета переименовывает метрический `namespace` в `exported_namespace`. На серии `exported_namespace` — namespace Iceberg, `namespace` — namespace Kubernetes. Легенды и колонка списка показывают `exported_namespace`. В `row_id` дашборда настроек он тоже входит, иначе одно имя таблицы в разных namespace Iceberg склеивается в одну строку. Подписи переменных: `exported_namespace` — «namespace Iceberg», `namespace` — «namespace Kubernetes». Ссылка на дашборд одной таблицы передаёт оба лейбла: селектор фильтрует и тот, и другой.
+
 Две recording rule должны совпадать с тем, как запущен процесс:
 
 - `iceberg_rules:catalog_list_interval_seconds` — `vector(60)`. Для Nessie это интервал scrape: list заменён проверкой hash. Для каталога без revision сюда ставится `max(scrape interval, ListInterval)`.
@@ -38,17 +40,18 @@ File-level правила умножаются на возраст per-table к�
 
 ## Каталог
 
-Дашборд [iceberg-catalog.json](../deploy/grafana/dashboards/iceberg-catalog.json), uid `iceberg-catalog`, заголовок «Iceberg: каталог». Размеры файлов здесь не строятся.
+Дашборд [iceberg-catalog.json](../deploy/grafana/dashboards/iceberg-catalog.json), uid `iceberg-catalog`, заголовок «Iceberg: каталог». Размеры файлов здесь не строятся. Ссылки ведут на пять сводок: namespace, свежесть, компакция, рост и профиль записи.
 
 Панели:
 
-- `iceberg_catalog_up` по `catalog`
-- возраст HEAD и `iceberg_catalog_list_age_seconds`
+- `iceberg_catalog_up` остаётся `stat` с порогом 1. Рядом `state-timeline` того же ряда за выбранное окно: полоса 0/1 заметнее линии у потолка
+- возраст списка и возраст HEAD — `gauge`. Список красный от 180 с, это три интервала recording rule. У HEAD своего глобального порога нет, алерт по-прежнему opt-in
+- очередь манифестов — `gauge` без красного нуля: ноль для неё не норма, живой диапазон около 100–250, жёлтый от 250. История остаётся `timeseries` «Очередь manifest entries»
+- доля ошибок — `gauge`, красный от 0.05. Формула та же: `count by (exported_namespace, catalog, ref) (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_scrape_error) == 1) / max by (exported_namespace, catalog, ref) (iceberg_tables)`
+- table таблиц с `iceberg_table_scrape_error == 1`, лейбл `stage` сохраняется. Две ошибки на тысячи таблиц на доле выглядят как ноль
 - коммиты за час через `sum_over_time` выше
 - `iceberg_tables`, `iceberg_views`, `iceberg_namespaces`
-- `iceberg_ref_tables_diverged` относительно base ref
-- `iceberg_exporter_manifest_queue`
-- доля таблиц с ошибкой: `count by (exported_namespace, catalog, ref) (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_scrape_error) == 1) / max by (exported_namespace, catalog, ref) (iceberg_tables)`
+- `iceberg_ref_tables_diverged` относительно base ref. Панель не удаляется
 
 | Алерт | Severity | For | Условие |
 | --- | --- | --- | --- |
@@ -63,7 +66,11 @@ File-level правила умножаются на возраст per-table к�
 
 ## Здоровье таблиц
 
-Дашборд [iceberg-table-health.json](../deploy/grafana/dashboards/iceberg-table-health.json), uid `iceberg-table-health`, заголовок «Iceberg: здоровье таблиц». Сортировка `topk(20, ...)`, не график всех серий. `histogram_quantile` на этом дашборде нет. Перед `topk` и `count` серии одной таблицы схлопываются `max by (exported_namespace, catalog, ref, namespace, table)`, чтобы несколько scrape не рисовали её дважды. `ref` остаётся отдельной серией.
+Дашборд [iceberg-table-health.json](../deploy/grafana/dashboards/iceberg-table-health.json), uid `iceberg-table-health`, заголовок «Iceberg: здоровье таблиц». Сортировка `topk(20, ...)`, не график всех серий. `histogram_quantile` на этом дашборде нет. Перед `topk` и `count` серии одной таблицы схлопываются `max by (exported_namespace, catalog, ref, namespace, table)`, чтобы несколько scrape не рисовали её дважды. `ref` остаётся отдельной серией. Легенда top 20 — `{{exported_namespace}}.{{table}}`. Data link ведёт на `/d/iceberg-table` и передаёт `exported_namespace`, `catalog`, `ref`, `namespace` и `table`.
+
+Top 20 рисуются `barchart` по instant-значению: возраст, records, files, байты, дельты, deletes, snapshots и metadata log почти не двигаются за двое суток, и линия их прячет. Доля format version, последняя operation и манифесты по `content` — `piechart`. Format version остаётся сторожем на появление v1.
+
+Строка «Что чинить» — `stat` с фоном по порогу и короткие `table` на единицы рядов: snapshots > 1000, position deletes при пороге алерта, `scrape_error == 1`. Списки на сотни и тысячи строк здесь не строятся. Счётчики мелких файлов и перекоса ведут на компакцию, пустые таблицы и старше 30 суток — на свежесть. Ссылки дашборда передают `exported_namespace`, `catalog`, `ref` и время.
 
 Панели:
 
@@ -72,11 +79,11 @@ File-level правила умножаются на возраст per-table к�
 - средний размер файла из формулы выше
 - delete pressure: `iceberg_table_position_deletes / clamp_min(iceberg_table_records, 1)` и `iceberg_table_delete_files / clamp_min(iceberg_table_data_files, 1)`. Equality deletes — отдельная панель, универсального порога у них нет
 - `iceberg_table_snapshots` и `iceberg_table_metadata_log_entries`
-- `iceberg_table_manifests` по `content`
+- `iceberg_table_manifests` по `content` и отдельно top 20 таблиц
 - доля таблиц с `iceberg_table_format_version` 1, 2 и 3
 - число таблиц по `operation`, где `iceberg_table_last_snapshot_info == 1`
-- фильтр пустых таблиц: `iceberg_table_has_snapshot == 0`. Они на панели видны и не алертятся
-- `iceberg_ref_tables_diverged`. Для feature-веток расхождение ожидаемо, отдельного правила по умолчанию нет. Своё правило имеет смысл только на пару prod-ref, если такой процесс есть
+- пустые таблицы: `count by (exported_namespace)` при `iceberg_table_has_snapshot == 0`. Полный список не выводится и не алертится
+- `iceberg_ref_tables_diverged`. Для feature-веток расхождение ожидаемо, отдельного правила по умолчанию нет. Своё правило имеет смысл только на пару prod-ref, если такой процесс есть. Панель остаётся `timeseries`
 
 | Алерт | Severity | For | Условие |
 | --- | --- | --- | --- |
@@ -87,7 +94,7 @@ File-level правила умножаются на возраст per-table к�
 
 ## Одна таблица
 
-Дашборд [iceberg-table.json](../deploy/grafana/dashboards/iceberg-table.json), uid `iceberg-table`, заголовок «Iceberg: таблица». Переменные `exported_namespace`, `catalog`, `ref`, `namespace`, `table`. `exported_namespace` — namespace экспортера в Prometheus, `ref` здесь одно значение.
+Дашборд [iceberg-table.json](../deploy/grafana/dashboards/iceberg-table.json), uid `iceberg-table`, заголовок «Iceberg: таблица». Переменные `exported_namespace`, `catalog`, `ref`, `namespace`, `table`. `exported_namespace` — namespace Iceberg, `namespace` — namespace Kubernetes. `ref` здесь одно значение.
 
 Панели текущего состояния: records, data files, байты, возраст snapshot, партиции, манифесты, последняя operation, возраст кэша манифестов.
 
@@ -109,7 +116,7 @@ File-level блок подписан как кэш:
 
 ## Настройки таблиц
 
-Дашборд [iceberg-namespace.json](../deploy/grafana/dashboards/iceberg-namespace.json), uid `iceberg-namespace`, заголовок «Iceberg: настройки таблиц». Переменные `exported_namespace`, `catalog`, `ref` и Iceberg `namespace`. `namespace` по умолчанию All. Это список таблиц, а не график: размер, свойства записи и флаги.
+Дашборд [iceberg-namespace.json](../deploy/grafana/dashboards/iceberg-namespace.json), uid `iceberg-namespace`, заголовок «Iceberg: настройки таблиц». Переменные `exported_namespace`, `catalog`, `ref` и `namespace`. `exported_namespace` — namespace Iceberg и режет список таблиц. `namespace` — namespace Kubernetes, по умолчанию All: у таргета одно значение, и этот фильтр таблицы почти не разделяет. `row_id` собирается из catalog, ref, `exported_namespace`, `namespace` и table. Это список таблиц, а не график: размер, свойства записи и флаги.
 
 Свойства читаются из metadata JSON. Пустая ячейка размера значит, что ключ не задан. Дефолт спецификации и сессионный конфиг движка на дашборд не попадают. Партиции, skew, доля мелких файлов и возраст кэша — file-level кэш.
 
@@ -126,7 +133,41 @@ File-level блок подписан как кэш:
 - spec без полей и размер больше 100 GiB — жёлтый
 - `iceberg_table_partitions > 10000` — жёлтый
 
-Имя таблицы ведёт на дашборд одной таблицы.
+Имя таблицы ведёт на дашборд одной таблицы. Панель пустых свойств записи не удаляется: `count()` целевого размера на профиле записи показывает, появился ли ключ.
+
+## Сводки
+
+У пяти дашбордов ниже общие переменные: `datasource`, `exported_namespace` (multi, All, подпись «namespace Iceberg»), `catalog`, `ref` по умолчанию `main`. Переменной Kubernetes `namespace` нет. Запросы агрегируют `count`, `sum` и `topk` по `exported_namespace`. `histogram_quantile` по каталогу не строится. Имя таблицы ведёт на `/d/iceberg-table`. Ссылки между досками передают `exported_namespace`, `catalog`, `ref` и время.
+
+### Namespace
+
+[iceberg-namespace-overview.json](../deploy/grafana/dashboards/iceberg-namespace-overview.json), uid `iceberg-namespace-overview`, заголовок «Iceberg: namespace».
+
+`stat` с площадью: число namespace, таблиц, байты, records. Горизонтальный `barchart` байтов и числа таблиц. `table` с gauge-ячейками: tables, bytes, records, files, пустые, старше 30 суток, мелкие файлы, skew, ошибки scrape. Строка открывает свежесть, компакцию и настройки с тем же `exported_namespace`.
+
+### Свежесть
+
+[iceberg-freshness.json](../deploy/grafana/dashboards/iceberg-freshness.json), uid `iceberg-freshness`, заголовок «Iceberg: свежесть».
+
+`stat` таблиц без snapshot и старше 1, 7 и 30 суток. Старше N суток считается только при `iceberg_table_has_snapshot == 1`. `histogram` распределения `iceberg_table_snapshot_age_seconds` по таблицам со snapshot, шаг корзины сутки. Это не `histogram_quantile`. Stacked `barchart` корзин по namespace: нет snapshot, младше суток, 1–7, 7–30, старше 30. Stacked `timeseries` тех же счётчиков. `table` top 50 самых старых, не все таблицы старше 30 суток.
+
+### Компакция
+
+[iceberg-compaction.json](../deploy/grafana/dashboards/iceberg-compaction.json), uid `iceberg-compaction`, заголовок «Iceberg: компакция».
+
+Пороги те же, что у алертов: `iceberg_table_small_files_ratio > 0.5` и `iceberg_table_data_files > 100`, `iceberg_table_partition_skew_ratio > 10` и `iceberg_table_partitions >= 10`. `stat` и горизонтальный `barchart` по namespace. Две `table` с gauge-ячейками: мелкие файлы (ratio, data files, байты, средний размер, возраст кэша) и skew (ratio, partitions, max bytes, возраст кэша). `gauge` «кэш старше 2 ч» считает таблицы с `iceberg_table_manifest_cache_age_seconds > 7200`, чтобы очередь не читали при протухшем скане.
+
+### Рост
+
+[iceberg-capacity.json](../deploy/grafana/dashboards/iceberg-capacity.json), uid `iceberg-capacity`, заголовок «Iceberg: рост».
+
+Stacked `timeseries` суммы байтов top 10 namespace, отдельные линии records и data files, `stat` с `delta(...[7d])`. `barchart` дельты байтов по namespace и top 20 таблиц. `timeseries` `iceberg_tables`. Сравнение на 14 суток появится, когда ряд проживёт две недели. Сейчас якорь — 7 суток.
+
+### Профиль записи
+
+[iceberg-write-profile.json](../deploy/grafana/dashboards/iceberg-write-profile.json), uid `iceberg-write-profile`, заголовок «Iceberg: профиль записи».
+
+`piechart` format, compression, delete, update и merge mode по `iceberg_table_write_config`. `barchart` `iceberg_table_partition_fields`: 0, 1 и 2+. `stat` таблиц с `delete_mode="merge-on-read"`. `table` комбинаций, где delete, update и merge заданы и не совпадают. `stat` `count()` серий `iceberg_table_write_target_file_size_bytes`, `iceberg_table_parquet_page_size_bytes`, `iceberg_table_parquet_row_group_size_bytes` и `iceberg_table_manifest_target_size_bytes`. Пока ключа нет в metadata, серии нет и панель пустая.
 
 ## Чего этими правилами не поймать
 

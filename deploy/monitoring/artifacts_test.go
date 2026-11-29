@@ -166,22 +166,73 @@ func TestGrafanaDashboards(t *testing.T) {
 	health := loadDashboard(t, filepath.Join(dir, "iceberg-table-health.json"))
 	table := loadDashboard(t, filepath.Join(dir, "iceberg-table.json"))
 	namespace := loadDashboard(t, filepath.Join(dir, "iceberg-namespace.json"))
+	overview := loadDashboard(t, filepath.Join(dir, "iceberg-namespace-overview.json"))
+	freshness := loadDashboard(t, filepath.Join(dir, "iceberg-freshness.json"))
+	compaction := loadDashboard(t, filepath.Join(dir, "iceberg-compaction.json"))
+	capacity := loadDashboard(t, filepath.Join(dir, "iceberg-capacity.json"))
+	profile := loadDashboard(t, filepath.Join(dir, "iceberg-write-profile.json"))
+	fleet := []dashboard{overview, freshness, compaction, capacity, profile}
 
 	if catalog.UID != "iceberg-catalog" || health.UID != "iceberg-table-health" || table.UID != "iceberg-table" || namespace.UID != "iceberg-namespace" {
 		t.Fatalf("uids: %s %s %s %s", catalog.UID, health.UID, table.UID, namespace.UID)
 	}
-	for _, dash := range []dashboard{catalog, health, table, namespace} {
+	wantFleet := map[string]string{
+		"iceberg-namespace-overview": "Iceberg: namespace",
+		"iceberg-freshness":          "Iceberg: свежесть",
+		"iceberg-compaction":         "Iceberg: компакция",
+		"iceberg-capacity":           "Iceberg: рост",
+		"iceberg-write-profile":      "Iceberg: профиль записи",
+	}
+	for _, dash := range fleet {
+		if wantFleet[dash.UID] != dash.Title {
+			t.Fatalf("fleet dashboard %s title %q", dash.UID, dash.Title)
+		}
+		if hasVariable(dash, "namespace") {
+			t.Fatalf("%s groups by the kubernetes namespace", dash.UID)
+		}
+		if strings.Contains(strings.Join(exprs(dash), "\n"), "histogram_quantile") {
+			t.Fatalf("%s quantiles the fleet", dash.UID)
+		}
+	}
+	for _, dash := range []dashboard{catalog, health, table, namespace, overview, freshness, compaction, capacity, profile} {
 		ref := variable(t, dash, "ref")
 		if ref.Current.Value != "main" {
 			t.Fatalf("%s ref default = %#v", dash.UID, ref.Current)
 		}
-		variable(t, dash, "exported_namespace")
+		if variable(t, dash, "exported_namespace").Label != "namespace Iceberg" {
+			t.Fatalf("%s exported_namespace label = %q", dash.UID, variable(t, dash, "exported_namespace").Label)
+		}
+		dash.eachPanel(func(panel dashPanel) {
+			for _, target := range panel.Targets {
+				if strings.Contains(target.LegendFormat, "{{namespace}}") {
+					t.Fatalf("%s legend uses the kubernetes namespace label: %s", dash.UID, target.LegendFormat)
+				}
+				if strings.Contains(target.LegendFormat, "{{table}}") && target.LegendFormat != "{{exported_namespace}}.{{table}}" {
+					t.Fatalf("%s table legend = %q", dash.UID, target.LegendFormat)
+				}
+			}
+		})
 		for _, expr := range exprs(dash) {
 			if !strings.Contains(expr, "exported_namespace=") {
 				t.Fatalf("%s expr missing exported_namespace: %s", dash.UID, expr)
 			}
 		}
 	}
+	for _, dash := range []dashboard{table, namespace} {
+		if variable(t, dash, "namespace").Label != "namespace Kubernetes" {
+			t.Fatalf("%s namespace label = %q", dash.UID, variable(t, dash, "namespace").Label)
+		}
+	}
+	health.eachPanel(func(panel dashPanel) {
+		for _, target := range panel.Targets {
+			if !strings.Contains(target.Expr, "topk(20,") || target.LegendFormat != "{{exported_namespace}}.{{table}}" {
+				continue
+			}
+			if !panelLinksTable(panel) {
+				t.Fatalf("panel %q has no table data link", panel.Title)
+			}
+		}
+	})
 	if variable(t, table, "ref").Multi {
 		t.Fatal("single-table ref variable selects many refs")
 	}
@@ -267,8 +318,10 @@ func TestGrafanaDashboards(t *testing.T) {
 		t.Fatal("health dashboard has no empty-table filter")
 	}
 	empty := health.panelByTitle(t, "Пустые таблицы")
-	if len(empty.Targets) != 1 || empty.Targets[0].Format != "table" {
-		t.Fatalf("empty tables panel format = %+v", empty.Targets)
+	if empty.Type != "barchart" || len(empty.Targets) != 1 ||
+		!strings.Contains(empty.Targets[0].Expr, "count by (exported_namespace)") ||
+		!strings.Contains(empty.Targets[0].Expr, "== 0") {
+		t.Fatalf("empty tables panel = %s %s", empty.Type, empty.Targets[0].Expr)
 	}
 
 	tableExpr := strings.Join(exprs(table), "\n")
@@ -373,7 +426,7 @@ func TestGrafanaDashboards(t *testing.T) {
 	if strings.Join(ids, ",") != "timeSeriesTable,filterFieldsByName,joinByField,organize" {
 		t.Fatalf("tables panel transformations = %v", ids)
 	}
-	for _, label := range []string{"catalog", "ref", "namespace", "table", "row_id", "delete_mode", "transforms"} {
+	for _, label := range []string{"catalog", "ref", "exported_namespace", "namespace", "table", "row_id", "delete_mode", "transforms"} {
 		if !strings.Contains(filter, label) {
 			t.Fatalf("tables panel keeps no %s column", label)
 		}
@@ -391,17 +444,166 @@ func TestGrafanaDashboards(t *testing.T) {
 		if !strings.Contains(target.Expr, `label_join`) || !strings.Contains(target.Expr, `"row_id"`) || !strings.Contains(target.Expr, "max by (row_id") {
 			t.Fatalf("tables panel query does not collapse labels: %s", target.RefID)
 		}
-		if strings.Contains(target.Expr, "max by (row_id, catalog, ref, namespace, table)") {
+		if !strings.Contains(target.Expr, `"row_id", "/", "row_id", "exported_namespace"`) {
+			t.Fatalf("tables panel row_id drops iceberg namespace: %s", target.RefID)
+		}
+		if strings.Contains(target.Expr, "max by (row_id, catalog, ref, exported_namespace, namespace, table)") {
 			keptLabels++
 		}
 	}
 	if keptLabels != 1 {
 		t.Fatalf("want one query to keep table labels, got %d", keptLabels)
 	}
+	if !namespaceListShowsIcebergNamespace(t, list) {
+		t.Fatal("tables panel does not show exported_namespace as the iceberg namespace")
+	}
+	if !namespaceListLinksBothNamespaces(list) {
+		t.Fatal("table link dropped exported_namespace or namespace")
+	}
 	for _, title := range []string{"Число таблиц", "С замечаниями"} {
 		expr := namespace.panelByTitle(t, title).Targets[0].Expr
 		if !strings.Contains(expr, "count(max by (exported_namespace, catalog, ref, namespace, table)") {
 			t.Fatalf("%s counts replicas: %s", title, expr)
+		}
+	}
+
+	for _, uid := range []string{
+		"iceberg-namespace-overview",
+		"iceberg-freshness",
+		"iceberg-compaction",
+		"iceberg-capacity",
+		"iceberg-write-profile",
+	} {
+		if !dashboardLinks(catalog, uid) || !dashboardLinks(health, uid) {
+			t.Fatalf("catalog or health does not link to %s", uid)
+		}
+	}
+	health.eachPanel(func(panel dashPanel) {
+		for _, target := range panel.Targets {
+			if strings.Contains(target.Expr, "topk(20,") && panel.Type != "barchart" {
+				t.Fatalf("panel %q type %s, want barchart", panel.Title, panel.Type)
+			}
+		}
+	})
+	if health.panelByTitle(t, "Доля format version").Type != "piechart" || health.panelByTitle(t, "Таблицы по operation").Type != "piechart" {
+		t.Fatal("format version or operation is not a piechart")
+	}
+	if health.panelByTitle(t, "Манифесты по content").Type != "piechart" {
+		t.Fatal("manifest content is not a piechart")
+	}
+	for _, title := range []string{"Таблицы со snapshots > 1000", "Высокие position deletes", "Таблицы с ошибкой scrape", "Мелкие файлы", "Без snapshot"} {
+		if health.panelByTitle(t, title).Type != "stat" {
+			t.Fatalf("%s is not a stat", title)
+		}
+	}
+	for _, title := range []string{"Snapshots > 1000", "Position deletes > 0.2", "Ошибки scrape"} {
+		panel := health.panelByTitle(t, title)
+		if panel.Type != "table" {
+			t.Fatalf("%s type %s", title, panel.Type)
+		}
+	}
+	if !strings.Contains(health.panelByTitle(t, "Snapshots > 1000").Targets[0].Expr, "> 1000") ||
+		!strings.Contains(health.panelByTitle(t, "Position deletes > 0.2").Targets[0].Expr, "> 0.2") ||
+		!strings.Contains(health.panelByTitle(t, "Position deletes > 0.2").Targets[0].Expr, "> 1000000") ||
+		!strings.Contains(health.panelByTitle(t, "Ошибки scrape").Targets[0].Expr, "== 1") {
+		t.Fatal("short fix lists dropped their thresholds")
+	}
+	if !panelLinks(health.panelByTitle(t, "Мелкие файлы"), "iceberg-compaction") ||
+		!panelLinks(health.panelByTitle(t, "Без snapshot"), "iceberg-freshness") {
+		t.Fatal("fix counters do not link to the fleet dashboards")
+	}
+
+	if catalog.panelByTitle(t, "Каталог up").Type != "stat" || catalog.panelByTitle(t, "Каталог up за окно").Type != "state-timeline" {
+		t.Fatal("catalog up is not a stat plus state-timeline")
+	}
+	for _, title := range []string{"Возраст списка", "Возраст HEAD", "Доля таблиц с ошибкой", "Очередь манифестов"} {
+		if catalog.panelByTitle(t, title).Type != "gauge" {
+			t.Fatalf("%s is not a gauge", title)
+		}
+	}
+	if catalog.panelByTitle(t, "Очередь manifest entries").Type != "timeseries" {
+		t.Fatal("manifest queue history is not a timeseries")
+	}
+	listAge := catalog.panelByTitle(t, "Возраст списка")
+	if !hasThreshold(listAge, 180) {
+		t.Fatal("list age gauge lost the 180s threshold")
+	}
+	if !hasThreshold(catalog.panelByTitle(t, "Доля таблиц с ошибкой"), 0.05) {
+		t.Fatal("scrape error gauge lost the 5% threshold")
+	}
+	queue := catalog.panelByTitle(t, "Очередь манифестов")
+	if len(queue.FieldConfig.Defaults.Thresholds.Steps) == 0 || queue.FieldConfig.Defaults.Thresholds.Steps[0].Color != "green" || queue.FieldConfig.Defaults.Thresholds.Steps[0].Value != nil {
+		t.Fatal("manifest queue gauge treats zero as a failure")
+	}
+	if !hasThreshold(queue, 250) {
+		t.Fatal("manifest queue gauge has no threshold above the live range")
+	}
+	scrapeErrors := catalog.panelByTitle(t, "Таблицы с ошибкой scrape")
+	if scrapeErrors.Type != "table" || !strings.Contains(scrapeErrors.Targets[0].Expr, "iceberg_table_scrape_error") || !strings.Contains(scrapeErrors.Targets[0].Expr, "== 1") {
+		t.Fatalf("scrape error table = %s", scrapeErrors.Targets[0].Expr)
+	}
+
+	for _, dash := range []dashboard{health, freshness, overview} {
+		dash.eachPanel(func(panel dashPanel) {
+			if panel.Type != "table" {
+				return
+			}
+			for _, target := range panel.Targets {
+				listsEveryRow := (strings.Contains(target.Expr, "iceberg_table_has_snapshot") && strings.Contains(target.Expr, "== 0")) ||
+					strings.Contains(target.Expr, "iceberg_table_snapshot_age_seconds")
+				if !listsEveryRow {
+					continue
+				}
+				if !strings.Contains(target.Expr, "count") && !strings.Contains(target.Expr, "topk(") {
+					t.Fatalf("%s panel %q lists every table: %s", dash.UID, panel.Title, target.Expr)
+				}
+			}
+		})
+	}
+	if freshness.panelByTitle(t, "Возраст snapshot").Type != "histogram" {
+		t.Fatal("freshness has no histogram")
+	}
+	if !strings.Contains(freshness.panelByTitle(t, "Самые старые, top 50").Targets[0].Expr, "topk(50,") {
+		t.Fatal("oldest tables are not top 50")
+	}
+	compExpr := strings.Join(exprs(compaction), "\n")
+	for _, piece := range []string{
+		"iceberg_table_small_files_ratio > 0.5",
+		"iceberg_table_data_files > 100",
+		"iceberg_table_partition_skew_ratio > 10",
+		"iceberg_table_partitions >= 10",
+	} {
+		if !strings.Contains(compExpr, piece) {
+			t.Fatalf("compaction missing %s", piece)
+		}
+	}
+	if compaction.panelByTitle(t, "Кэш старше 2 ч").Type != "gauge" {
+		t.Fatal("compaction cache age is not a gauge")
+	}
+	capExpr := strings.Join(exprs(capacity), "\n")
+	if !strings.Contains(capExpr, "[7d]") || strings.Contains(capExpr, "[14d]") || !strings.Contains(capExpr, "iceberg_tables") {
+		t.Fatal("capacity anchor is not 7d")
+	}
+	if capacity.panelByTitle(t, "Байты top 10 namespace").Type != "timeseries" {
+		t.Fatal("namespace byte growth is not a timeseries")
+	}
+	if profile.panelByTitle(t, "Format").Type != "piechart" || profile.panelByTitle(t, "Compression").Type != "piechart" {
+		t.Fatal("write profile is missing a piechart")
+	}
+	profileExpr := strings.Join(exprs(profile), "\n")
+	for _, piece := range []string{
+		"iceberg_table_write_config",
+		"delete_mode",
+		"compression",
+		"iceberg_table_partition_fields",
+		"iceberg_table_write_target_file_size_bytes",
+		"iceberg_table_parquet_page_size_bytes",
+		"iceberg_table_parquet_row_group_size_bytes",
+		"iceberg_table_manifest_target_size_bytes",
+		`delete_mode="merge-on-read"`,
+	} {
+		if !strings.Contains(profileExpr, piece) {
+			t.Fatalf("write profile missing %s", piece)
 		}
 	}
 }
@@ -455,8 +657,12 @@ type rule struct {
 }
 
 type dashboard struct {
-	UID        string `json:"uid"`
-	Title      string `json:"title"`
+	UID         string `json:"uid"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Links       []struct {
+		URL string `json:"url"`
+	} `json:"links"`
 	Panels     []dashPanel
 	Templating struct {
 		List []variableDef `json:"list"`
@@ -467,13 +673,39 @@ type dashPanel struct {
 	Title       string `json:"title"`
 	Type        string `json:"type"`
 	Description string `json:"description"`
-	GridPos     struct {
+	Links       []struct {
+		URL string `json:"url"`
+	} `json:"links"`
+	GridPos struct {
 		Y int `json:"y"`
 	} `json:"gridPos"`
+	FieldConfig struct {
+		Defaults struct {
+			Links []struct {
+				URL string `json:"url"`
+			} `json:"links"`
+			Thresholds struct {
+				Steps []struct {
+					Color string   `json:"color"`
+					Value *float64 `json:"value"`
+				} `json:"steps"`
+			} `json:"thresholds"`
+		} `json:"defaults"`
+		Overrides []struct {
+			Matcher struct {
+				Options string `json:"options"`
+			} `json:"matcher"`
+			Properties []struct {
+				ID    string          `json:"id"`
+				Value json.RawMessage `json:"value"`
+			} `json:"properties"`
+		} `json:"overrides"`
+	} `json:"fieldConfig"`
 	Targets []struct {
-		Expr   string `json:"expr"`
-		Format string `json:"format"`
-		RefID  string `json:"refId"`
+		Expr         string `json:"expr"`
+		Format       string `json:"format"`
+		RefID        string `json:"refId"`
+		LegendFormat string `json:"legendFormat"`
 	} `json:"targets"`
 	Transformations []struct {
 		ID      string          `json:"id"`
@@ -484,6 +716,7 @@ type dashPanel struct {
 
 type variableDef struct {
 	Name    string `json:"name"`
+	Label   string `json:"label"`
 	Multi   bool   `json:"multi"`
 	Current struct {
 		Value any `json:"value"`
@@ -501,6 +734,42 @@ func loadDashboard(t *testing.T, path string) dashboard {
 		t.Fatal(err)
 	}
 	return dash
+}
+
+func hasVariable(dash dashboard, name string) bool {
+	for _, v := range dash.Templating.List {
+		if v.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+func dashboardLinks(dash dashboard, uid string) bool {
+	for _, link := range dash.Links {
+		if strings.Contains(link.URL, "/d/"+uid) {
+			return true
+		}
+	}
+	return false
+}
+
+func panelLinks(panel dashPanel, uid string) bool {
+	for _, link := range panel.Links {
+		if strings.Contains(link.URL, "/d/"+uid) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasThreshold(panel dashPanel, want float64) bool {
+	for _, step := range panel.FieldConfig.Defaults.Thresholds.Steps {
+		if step.Value != nil && *step.Value == want {
+			return true
+		}
+	}
+	return false
 }
 
 func variable(t *testing.T, dash dashboard, name string) variableDef {
@@ -527,6 +796,83 @@ func exprs(dash dashboard) []string {
 	}
 	walk(dash.Panels)
 	return out
+}
+
+func (d dashboard) eachPanel(fn func(dashPanel)) {
+	var walk func([]dashPanel)
+	walk = func(panels []dashPanel) {
+		for _, panel := range panels {
+			fn(panel)
+			walk(panel.Panels)
+		}
+	}
+	walk(d.Panels)
+}
+
+func panelLinksTable(panel dashPanel) bool {
+	for _, link := range panel.FieldConfig.Defaults.Links {
+		if strings.Contains(link.URL, "/d/iceberg-table") &&
+			strings.Contains(link.URL, "var-exported_namespace=${__field.labels.exported_namespace}") &&
+			strings.Contains(link.URL, "var-catalog=${__field.labels.catalog}") &&
+			strings.Contains(link.URL, "var-ref=${__field.labels.ref}") &&
+			strings.Contains(link.URL, "var-namespace=${__field.labels.namespace}") &&
+			strings.Contains(link.URL, "var-table=${__field.labels.table}") {
+			return true
+		}
+	}
+	return false
+}
+
+func namespaceListShowsIcebergNamespace(t *testing.T, panel dashPanel) bool {
+	t.Helper()
+	want := map[string]string{
+		"exported_namespace": "namespace Iceberg",
+		"namespace":          "namespace Kubernetes",
+	}
+	for _, override := range panel.FieldConfig.Overrides {
+		name, ok := want[override.Matcher.Options]
+		if !ok {
+			continue
+		}
+		for _, prop := range override.Properties {
+			if prop.ID != "displayName" {
+				continue
+			}
+			var got string
+			if err := json.Unmarshal(prop.Value, &got); err != nil {
+				t.Fatal(err)
+			}
+			if got != name {
+				return false
+			}
+			delete(want, override.Matcher.Options)
+		}
+	}
+	return len(want) == 0
+}
+
+func namespaceListLinksBothNamespaces(panel dashPanel) bool {
+	for _, override := range panel.FieldConfig.Overrides {
+		for _, prop := range override.Properties {
+			if prop.ID != "links" {
+				continue
+			}
+			var links []struct {
+				URL string `json:"url"`
+			}
+			if err := json.Unmarshal(prop.Value, &links); err != nil {
+				return false
+			}
+			for _, link := range links {
+				if strings.Contains(link.URL, "var-exported_namespace=${__data.fields.exported_namespace}") &&
+					strings.Contains(link.URL, "var-namespace=${__data.fields.namespace}") &&
+					strings.Contains(link.URL, "var-table=${__data.fields.table}") {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 func (d dashboard) panelByTitle(t *testing.T, title string) dashPanel {

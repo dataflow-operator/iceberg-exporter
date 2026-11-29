@@ -1554,7 +1554,7 @@
           "instant": false,
           "range": true,
           "refId": "A",
-          "legendFormat": "{{namespace}}.{{table}}"
+          "legendFormat": "{{exported_namespace}}.{{table}}"
         }
       ],
       "title": "Возраст кэша manifest entries",
@@ -1590,7 +1590,7 @@
         "definition": "label_values({__name__=~\"iceberg_catalog_up|iceberg_table_records\"}, exported_namespace)",
         "hide": 0,
         "includeAll": false,
-        "label": "exported_namespace",
+        "label": "namespace Iceberg",
         "multi": false,
         "name": "exported_namespace",
         "options": [],
@@ -1651,7 +1651,7 @@
         "definition": "label_values(iceberg_table_records{exported_namespace=\"$exported_namespace\",catalog=\"$catalog\",ref=\"$ref\"}, namespace)",
         "hide": 0,
         "includeAll": false,
-        "label": "namespace",
+        "label": "namespace Kubernetes",
         "multi": false,
         "name": "namespace",
         "options": [],

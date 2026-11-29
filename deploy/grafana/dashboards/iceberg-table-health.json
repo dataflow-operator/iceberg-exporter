@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Обзор для дежурства. Серии режутся topk(20). Пороги — в Prometheus rules. histogram_quantile по всем таблицам не строится: cardinality bucket × table. Пустые таблицы не алертятся.",
+  "description": "Обзор для дежурства. Строка «Что чинить» считает единицы таблиц и ведёт на сводки. Top 20 — горизонтальный barchart текущего значения, не линия. histogram_quantile по всем таблицам не строится. Пустые таблицы не алертятся.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -55,6 +55,66 @@
       "tooltip": "",
       "type": "link",
       "url": "/d/iceberg-namespace"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Namespace",
+      "tooltip": "",
+      "type": "link",
+      "url": "/d/iceberg-namespace-overview"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Свежесть",
+      "tooltip": "",
+      "type": "link",
+      "url": "/d/iceberg-freshness"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Компакция",
+      "tooltip": "",
+      "type": "link",
+      "url": "/d/iceberg-compaction"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Рост",
+      "tooltip": "",
+      "type": "link",
+      "url": "/d/iceberg-capacity"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Профиль записи",
+      "tooltip": "",
+      "type": "link",
+      "url": "/d/iceberg-write-profile"
     }
   ],
   "panels": [
@@ -65,6 +125,796 @@
         "w": 24,
         "x": 0,
         "y": 0
+      },
+      "id": 39,
+      "panels": [],
+      "title": "Что чинить",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Порог IcebergTableMetadataRetention. Список — панель ниже, не все таблицы каталога.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 0,
+        "y": 1
+      },
+      "id": 40,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "count(max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_snapshots{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) > 1000)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Таблицы со snapshots > 1000",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Второй порог IcebergTableMetadataRetention.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 3,
+        "y": 1
+      },
+      "id": 41,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "count(max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_metadata_log_entries{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) > 100)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Таблицы с metadata log > 100",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "position deletes / records > 0.2 при records > 1000000. Список — панель ниже.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 6,
+        "y": 1
+      },
+      "id": 42,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "count((max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_position_deletes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) / clamp_min(max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}), 1) > 0.2) and max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) > 1000000)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Высокие position deletes",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Хотя бы один stage равен 1. Имена таблиц — панель ниже и дашборд каталога.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 9,
+        "y": 1
+      },
+      "id": 43,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "count(max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_scrape_error{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) == 1)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Таблицы с ошибкой scrape",
+      "type": "stat",
+      "links": [
+        {
+          "title": "Каталог",
+          "url": "/d/iceberg-catalog?${__url_time_range}&var-exported_namespace=${exported_namespace}&var-catalog=${catalog}&var-ref=${ref}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Те же пороги, что у IcebergTableSmallFiles: ratio > 0.5 и data files > 100.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 12,
+        "y": 1
+      },
+      "id": 44,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "count((iceberg_table_small_files_ratio > 0.5 and iceberg_table_data_files > 100) and on (exported_namespace, catalog, ref, namespace, table) max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_has_snapshot{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Мелкие файлы",
+      "type": "stat",
+      "links": [
+        {
+          "title": "Компакция",
+          "url": "/d/iceberg-compaction?${__url_time_range}&var-exported_namespace=${exported_namespace}&var-catalog=${catalog}&var-ref=${ref}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Те же пороги, что у IcebergTablePartitionSkew: ratio > 10 и partitions >= 10.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 15,
+        "y": 1
+      },
+      "id": 45,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "count((iceberg_table_partition_skew_ratio > 10 and iceberg_table_partitions >= 10) and on (exported_namespace, catalog, ref, namespace, table) max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_has_snapshot{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Перекос партиций",
+      "type": "stat",
+      "links": [
+        {
+          "title": "Компакция",
+          "url": "/d/iceberg-compaction?${__url_time_range}&var-exported_namespace=${exported_namespace}&var-catalog=${catalog}&var-ref=${ref}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Сотни и тысячи строк живут на дашборде свежести. Здесь только счётчик и состав по namespace.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 18,
+        "y": 1
+      },
+      "id": 46,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "count(max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_has_snapshot{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) == 0)",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Без snapshot",
+      "type": "stat",
+      "links": [
+        {
+          "title": "Свежесть",
+          "url": "/d/iceberg-freshness?${__url_time_range}&var-exported_namespace=${exported_namespace}&var-catalog=${catalog}&var-ref=${ref}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Только таблицы с текущим snapshot. Полный список не строится: top 50 на дашборде свежести.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 21,
+        "y": 1
+      },
+      "id": 47,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "count((max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_snapshot_age_seconds{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) > 2592000) and (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_has_snapshot{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) == 1))",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Старше 30 суток",
+      "type": "stat",
+      "links": [
+        {
+          "title": "Свежесть",
+          "url": "/d/iceberg-freshness?${__url_time_range}&var-exported_namespace=${exported_namespace}&var-catalog=${catalog}&var-ref=${ref}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Короткий список. Порог тот же, что у warning по числу snapshot.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^table$"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Таблица",
+                    "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__data.fields.exported_namespace}&var-catalog=${__data.fields.catalog}&var-ref=${__data.fields.ref}&var-namespace=${__data.fields.namespace}&var-table=${__data.fields.table}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 5
+      },
+      "id": 48,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_snapshots{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) > 1000",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "title": "Snapshots > 1000",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Короткий список таблиц, которые уже проходят порог IcebergTablePositionDeletes.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^table$"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Таблица",
+                    "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__data.fields.exported_namespace}&var-catalog=${__data.fields.catalog}&var-ref=${__data.fields.ref}&var-namespace=${__data.fields.namespace}&var-table=${__data.fields.table}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 5
+      },
+      "id": 49,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_position_deletes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) / clamp_min(max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}), 1) > 0.2) and max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) > 1000000",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "title": "Position deletes > 0.2",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Короткий список. Доля по каталогу на обзорной панели рядом выглядит как ноль, когда ошибок две.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^table$"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Таблица",
+                    "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__data.fields.exported_namespace}&var-catalog=${__data.fields.catalog}&var-ref=${__data.fields.ref}&var-namespace=${__data.fields.namespace}&var-table=${__data.fields.table}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 5
+      },
+      "id": 50,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_scrape_error{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) == 1",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "format": "table"
+        }
+      ],
+      "title": "Ошибки scrape",
+      "type": "table"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 13
       },
       "id": 1,
       "panels": [],
@@ -93,12 +943,32 @@
             ]
           },
           "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
             "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          }
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -106,21 +976,28 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 1
+        "y": 14
       },
       "id": 2,
       "options": {
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom"
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
@@ -130,14 +1007,14 @@
           },
           "editorMode": "code",
           "expr": "topk(20, max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_snapshot_age_seconds{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "refId": "A",
-          "legendFormat": "{{namespace}}.{{table}}"
+          "legendFormat": "{{exported_namespace}}.{{table}}"
         }
       ],
       "title": "Возраст snapshot, top 20",
-      "type": "timeseries"
+      "type": "barchart"
     },
     {
       "collapsed": false,
@@ -145,7 +1022,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 9
+        "y": 22
       },
       "id": 3,
       "panels": [],
@@ -174,12 +1051,32 @@
             ]
           },
           "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
             "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          }
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -187,21 +1084,28 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 10
+        "y": 23
       },
       "id": 4,
       "options": {
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom"
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
@@ -211,14 +1115,14 @@
           },
           "editorMode": "code",
           "expr": "topk(20, max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "refId": "A",
-          "legendFormat": "{{namespace}}.{{table}}"
+          "legendFormat": "{{exported_namespace}}.{{table}}"
         }
       ],
       "title": "Records, top 20",
-      "type": "timeseries"
+      "type": "barchart"
     },
     {
       "datasource": {
@@ -242,12 +1146,32 @@
             ]
           },
           "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
             "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          }
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -255,21 +1179,28 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 10
+        "y": 23
       },
       "id": 5,
       "options": {
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom"
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
@@ -279,14 +1210,14 @@
           },
           "editorMode": "code",
           "expr": "topk(20, max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "refId": "A",
-          "legendFormat": "{{namespace}}.{{table}}"
+          "legendFormat": "{{exported_namespace}}.{{table}}"
         }
       ],
       "title": "Data files, top 20",
-      "type": "timeseries"
+      "type": "barchart"
     },
     {
       "datasource": {
@@ -310,12 +1241,32 @@
             ]
           },
           "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
             "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          }
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -323,21 +1274,28 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 10
+        "y": 23
       },
       "id": 6,
       "options": {
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom"
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
@@ -347,14 +1305,14 @@
           },
           "editorMode": "code",
           "expr": "topk(20, max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_files_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "refId": "A",
-          "legendFormat": "{{namespace}}.{{table}}"
+          "legendFormat": "{{exported_namespace}}.{{table}}"
         }
       ],
       "title": "Байты файлов, top 20",
-      "type": "timeseries"
+      "type": "barchart"
     },
     {
       "datasource": {
@@ -378,12 +1336,32 @@
             ]
           },
           "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
             "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          }
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -391,21 +1369,28 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 18
+        "y": 31
       },
       "id": 7,
       "options": {
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom"
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
@@ -415,14 +1400,14 @@
           },
           "editorMode": "code",
           "expr": "topk(20, max by (exported_namespace, catalog, ref, namespace, table) (delta(iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}[24h])))",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "refId": "A",
-          "legendFormat": "{{namespace}}.{{table}}"
+          "legendFormat": "{{exported_namespace}}.{{table}}"
         }
       ],
       "title": "Δ records за 24ч, top 20",
-      "type": "timeseries"
+      "type": "barchart"
     },
     {
       "datasource": {
@@ -446,12 +1431,32 @@
             ]
           },
           "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
             "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          }
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -459,21 +1464,28 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 18
+        "y": 31
       },
       "id": 8,
       "options": {
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom"
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
@@ -483,14 +1495,14 @@
           },
           "editorMode": "code",
           "expr": "topk(20, max by (exported_namespace, catalog, ref, namespace, table) (delta(iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}[24h])))",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "refId": "A",
-          "legendFormat": "{{namespace}}.{{table}}"
+          "legendFormat": "{{exported_namespace}}.{{table}}"
         }
       ],
       "title": "Δ data files за 24ч, top 20",
-      "type": "timeseries"
+      "type": "barchart"
     },
     {
       "datasource": {
@@ -514,12 +1526,32 @@
             ]
           },
           "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
             "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          }
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -527,21 +1559,28 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 18
+        "y": 31
       },
       "id": 9,
       "options": {
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom"
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
@@ -551,14 +1590,14 @@
           },
           "editorMode": "code",
           "expr": "topk(20, max by (exported_namespace, catalog, ref, namespace, table) (delta(iceberg_table_files_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}[24h])))",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "refId": "A",
-          "legendFormat": "{{namespace}}.{{table}}"
+          "legendFormat": "{{exported_namespace}}.{{table}}"
         }
       ],
       "title": "Δ байты за 24ч, top 20",
-      "type": "timeseries"
+      "type": "barchart"
     },
     {
       "collapsed": false,
@@ -566,7 +1605,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 26
+        "y": 39
       },
       "id": 10,
       "panels": [],
@@ -595,12 +1634,32 @@
             ]
           },
           "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
             "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          }
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -608,21 +1667,28 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 27
+        "y": 40
       },
       "id": 11,
       "options": {
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom"
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
@@ -632,14 +1698,14 @@
           },
           "editorMode": "code",
           "expr": "topk(20, max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_files_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"} / clamp_min(iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}, 1)))",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "refId": "A",
-          "legendFormat": "{{namespace}}.{{table}}"
+          "legendFormat": "{{exported_namespace}}.{{table}}"
         }
       ],
       "title": "Средний размер файла, top 20",
-      "type": "timeseries"
+      "type": "barchart"
     },
     {
       "datasource": {
@@ -667,12 +1733,32 @@
             ]
           },
           "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
             "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          }
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -680,21 +1766,28 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 27
+        "y": 40
       },
       "id": 12,
       "options": {
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom"
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
@@ -704,14 +1797,14 @@
           },
           "editorMode": "code",
           "expr": "topk(20, max by (exported_namespace, catalog, ref, namespace, table) ((iceberg_table_position_deletes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"} / clamp_min(iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}, 1)) and iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"} > 0))",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "refId": "A",
-          "legendFormat": "{{namespace}}.{{table}}"
+          "legendFormat": "{{exported_namespace}}.{{table}}"
         }
       ],
       "title": "Position deletes / records, top 20",
-      "type": "timeseries"
+      "type": "barchart"
     },
     {
       "datasource": {
@@ -735,12 +1828,32 @@
             ]
           },
           "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
             "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          }
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -748,21 +1861,28 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 27
+        "y": 40
       },
       "id": 13,
       "options": {
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom"
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
@@ -772,14 +1892,14 @@
           },
           "editorMode": "code",
           "expr": "topk(20, max by (exported_namespace, catalog, ref, namespace, table) ((iceberg_table_delete_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"} / clamp_min(iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}, 1)) and iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"} > 0))",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "refId": "A",
-          "legendFormat": "{{namespace}}.{{table}}"
+          "legendFormat": "{{exported_namespace}}.{{table}}"
         }
       ],
       "title": "Delete files / data files, top 20",
-      "type": "timeseries"
+      "type": "barchart"
     },
     {
       "datasource": {
@@ -803,12 +1923,32 @@
             ]
           },
           "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
             "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          }
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -816,21 +1956,28 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 35
+        "y": 48
       },
       "id": 14,
       "options": {
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom"
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
@@ -840,21 +1987,21 @@
           },
           "editorMode": "code",
           "expr": "topk(20, max by (exported_namespace, catalog, ref, namespace, table) ((iceberg_table_equality_deletes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"} / clamp_min(iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}, 1)) and iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"} > 0))",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "refId": "A",
-          "legendFormat": "{{namespace}}.{{table}}"
+          "legendFormat": "{{exported_namespace}}.{{table}}"
         }
       ],
       "title": "Equality deletes / records, top 20",
-      "type": "timeseries"
+      "type": "barchart"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Сумма по content и top 20 таблиц. Не все серии.",
+      "description": "Доля манифестов по content. Top 20 таблиц — отдельный barchart.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -870,13 +2017,13 @@
               }
             ]
           },
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
-            "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          }
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -884,20 +2031,34 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 35
+        "y": 48
       },
       "id": 15,
       "options": {
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
         "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "pieType": "pie",
+        "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ],
-          "displayMode": "table",
-          "placement": "bottom"
+          "fields": "",
+          "values": false
         },
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
+          "mode": "single",
+          "sort": "none"
         }
       },
       "targets": [
@@ -908,26 +2069,14 @@
           },
           "editorMode": "code",
           "expr": "sum by (content) (max by (exported_namespace, catalog, ref, namespace, table, content) (iceberg_table_manifests{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "refId": "A",
           "legendFormat": "{{content}}"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "editorMode": "code",
-          "expr": "topk(20, sum by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_manifests{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))",
-          "instant": false,
-          "range": true,
-          "refId": "B",
-          "legendFormat": "{{namespace}}.{{table}}"
         }
       ],
       "title": "Манифесты по content",
-      "type": "timeseries"
+      "type": "piechart"
     },
     {
       "collapsed": false,
@@ -935,7 +2084,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 64
       },
       "id": 16,
       "panels": [],
@@ -968,12 +2117,32 @@
             ]
           },
           "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
             "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          }
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -981,21 +2150,28 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 44
+        "y": 65
       },
       "id": 17,
       "options": {
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom"
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
@@ -1005,14 +2181,14 @@
           },
           "editorMode": "code",
           "expr": "topk(20, max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_snapshots{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "refId": "A",
-          "legendFormat": "{{namespace}}.{{table}}"
+          "legendFormat": "{{exported_namespace}}.{{table}}"
         }
       ],
       "title": "Snapshots, top 20",
-      "type": "timeseries"
+      "type": "barchart"
     },
     {
       "datasource": {
@@ -1040,12 +2216,32 @@
             ]
           },
           "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
             "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          }
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -1053,21 +2249,28 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 44
+        "y": 65
       },
       "id": 18,
       "options": {
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom"
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
@@ -1077,21 +2280,21 @@
           },
           "editorMode": "code",
           "expr": "topk(20, max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_metadata_log_entries{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "refId": "A",
-          "legendFormat": "{{namespace}}.{{table}}"
+          "legendFormat": "{{exported_namespace}}.{{table}}"
         }
       ],
       "title": "Metadata log, top 20",
-      "type": "timeseries"
+      "type": "barchart"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Format version 1 виден здесь и не алертится.",
+      "description": "Сторож на появление format version 1. Page-алерта нет.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1114,12 +2317,24 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 44
+        "y": 65
       },
       "id": 19,
       "options": {
-        "displayMode": "gradient",
-        "orientation": "horizontal",
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "pieType": "pie",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -1127,10 +2342,10 @@
           "fields": "",
           "values": false
         },
-        "showUnfilled": true,
-        "minVizWidth": 0,
-        "minVizHeight": 10,
-        "valueMode": "color"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -1171,7 +2386,7 @@
         }
       ],
       "title": "Доля format version",
-      "type": "bargauge"
+      "type": "piechart"
     },
     {
       "datasource": {
@@ -1201,12 +2416,24 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 52
+        "y": 73
       },
       "id": 20,
       "options": {
-        "displayMode": "gradient",
-        "orientation": "horizontal",
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "pieType": "pie",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -1214,10 +2441,10 @@
           "fields": "",
           "values": false
         },
-        "showUnfilled": true,
-        "minVizWidth": 0,
-        "minVizHeight": 10,
-        "valueMode": "color"
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
       },
       "targets": [
         {
@@ -1234,14 +2461,14 @@
         }
       ],
       "title": "Таблицы по operation",
-      "type": "bargauge"
+      "type": "piechart"
     },
     {
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "has_snapshot == 0. Фильтр для обзора, без алерта.",
+      "description": "count by (exported_namespace) таблиц с has_snapshot == 0. Полный список на дашборд не выводится.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1256,6 +2483,26 @@
                 "value": null
               }
             ]
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
           }
         },
         "overrides": []
@@ -1264,15 +2511,28 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 52
+        "y": 73
       },
       "id": 21,
       "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "footer": {
-          "show": false
-        }
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
@@ -1281,16 +2541,22 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_has_snapshot{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) == 0",
+          "expr": "count by (exported_namespace) (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_has_snapshot{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) == 0)",
           "instant": true,
           "range": false,
           "refId": "A",
-          "legendFormat": "{{namespace}}.{{table}}",
-          "format": "table"
+          "legendFormat": "{{exported_namespace}}"
         }
       ],
       "title": "Пустые таблицы",
-      "type": "table"
+      "type": "barchart",
+      "links": [
+        {
+          "title": "Свежесть",
+          "url": "/d/iceberg-freshness?${__url_time_range}&var-exported_namespace=${exported_namespace}&var-catalog=${catalog}&var-ref=${ref}",
+          "targetBlank": false
+        }
+      ]
     },
     {
       "collapsed": false,
@@ -1298,7 +2564,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 60
+        "y": 81
       },
       "id": 22,
       "panels": [],
@@ -1340,7 +2606,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 61
+        "y": 82
       },
       "id": 23,
       "options": {
@@ -1372,6 +2638,101 @@
       ],
       "title": "Расхождение snapshot с base ref",
       "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Сумма content по таблице, top 20. Не все серии.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ],
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 56
+      },
+      "id": 51,
+      "options": {
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "topk(20, sum by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_manifests{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "legendFormat": "{{exported_namespace}}.{{table}}"
+        }
+      ],
+      "title": "Манифесты, top 20",
+      "type": "barchart"
     }
   ],
   "refresh": "1m",
@@ -1404,7 +2765,7 @@
         "definition": "label_values({__name__=~\"iceberg_catalog_up|iceberg_table_records\"}, exported_namespace)",
         "hide": 0,
         "includeAll": true,
-        "label": "exported_namespace",
+        "label": "namespace Iceberg",
         "multi": true,
         "name": "exported_namespace",
         "options": [],

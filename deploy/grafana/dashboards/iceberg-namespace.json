@@ -217,6 +217,30 @@
         "overrides": [
           {
             "matcher": {
+              "id": "byName",
+              "options": "exported_namespace"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "namespace Iceberg"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "namespace"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "namespace Kubernetes"
+              }
+            ]
+          },
+          {
+            "matcher": {
               "id": "byRegexp",
               "options": "^table$"
             },
@@ -724,7 +748,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id, catalog, ref, namespace, table) (label_join(label_join(label_join(iceberg_table_files_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id, catalog, ref, exported_namespace, namespace, table) (label_join(label_join(label_join(label_join(iceberg_table_files_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "bytes"
@@ -735,7 +759,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "records"
@@ -746,7 +770,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "files"
@@ -757,7 +781,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(iceberg_table_files_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} / clamp_min(iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, 1), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(iceberg_table_files_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} / clamp_min(iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, 1), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "avg"
@@ -768,7 +792,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(iceberg_table_format_version{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(iceberg_table_format_version{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "version"
@@ -779,7 +803,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id, format, delete_mode, update_mode, merge_mode, distribution_mode, compression) (label_join(label_join(label_join(iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id, format, delete_mode, update_mode, merge_mode, distribution_mode, compression) (label_join(label_join(label_join(label_join(iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "config"
@@ -790,7 +814,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(iceberg_table_write_target_file_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(iceberg_table_write_target_file_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "target"
@@ -801,7 +825,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(iceberg_table_parquet_row_group_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(iceberg_table_parquet_row_group_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "rowgroup"
@@ -812,7 +836,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(iceberg_table_parquet_page_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(iceberg_table_parquet_page_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "page"
@@ -823,7 +847,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(iceberg_table_manifest_target_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(iceberg_table_manifest_target_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "manifest"
@@ -834,7 +858,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id, spec_id, transforms) (label_join(label_join(label_join(iceberg_table_partition_spec{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id, spec_id, transforms) (label_join(label_join(label_join(label_join(iceberg_table_partition_spec{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "spec"
@@ -845,7 +869,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(iceberg_table_partition_fields{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(iceberg_table_partition_fields{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "fields"
@@ -856,7 +880,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(iceberg_table_partitions{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(iceberg_table_partitions{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "partitions"
@@ -867,7 +891,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(iceberg_table_partition_skew_ratio{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(iceberg_table_partition_skew_ratio{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "skew"
@@ -878,7 +902,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(iceberg_table_partition_bytes_max{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(iceberg_table_partition_bytes_max{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "partmax"
@@ -889,7 +913,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(iceberg_table_small_files_ratio{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(iceberg_table_small_files_ratio{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "small"
@@ -900,7 +924,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(iceberg_table_manifest_cache_age_seconds{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(iceberg_table_manifest_cache_age_seconds{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "cache"
@@ -911,7 +935,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join((iceberg_table_format_version{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} == 1) or (iceberg_table_format_version{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join((iceberg_table_format_version{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} == 1) or (iceberg_table_format_version{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "flag_v1"
@@ -922,7 +946,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join((max by (exported_namespace, catalog, ref, namespace, table) ((iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\",delete_mode=\"merge-on-read\"} or iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\",update_mode=\"merge-on-read\"} or iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\",merge_mode=\"merge-on-read\"}) and on (exported_namespace, catalog, ref, namespace, table) ((iceberg_table_position_deletes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} / clamp_min(iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, 1) > 0.2) or (iceberg_table_equality_deletes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > 0)))) or (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}) * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join((max by (exported_namespace, catalog, ref, namespace, table) ((iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\",delete_mode=\"merge-on-read\"} or iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\",update_mode=\"merge-on-read\"} or iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\",merge_mode=\"merge-on-read\"}) and on (exported_namespace, catalog, ref, namespace, table) ((iceberg_table_position_deletes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} / clamp_min(iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, 1) > 0.2) or (iceberg_table_equality_deletes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > 0)))) or (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}) * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "flag_mor"
@@ -933,7 +957,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join((max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\",delete_mode=~\"copy-on-write|merge-on-read\",update_mode=~\"copy-on-write|merge-on-read\",merge_mode=~\"copy-on-write|merge-on-read\"} unless iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\",delete_mode=\"copy-on-write\",update_mode=\"copy-on-write\",merge_mode=\"copy-on-write\"} unless iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\",delete_mode=\"merge-on-read\",update_mode=\"merge-on-read\",merge_mode=\"merge-on-read\"})) or (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}) * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join((max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\",delete_mode=~\"copy-on-write|merge-on-read\",update_mode=~\"copy-on-write|merge-on-read\",merge_mode=~\"copy-on-write|merge-on-read\"} unless iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\",delete_mode=\"copy-on-write\",update_mode=\"copy-on-write\",merge_mode=\"copy-on-write\"} unless iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\",delete_mode=\"merge-on-read\",update_mode=\"merge-on-read\",merge_mode=\"merge-on-read\"})) or (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}) * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "flag_modes"
@@ -944,7 +968,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(((iceberg_table_write_target_file_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} < bool 67108864) or (iceberg_table_write_target_file_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 1073741824)) or (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(((iceberg_table_write_target_file_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} < bool 67108864) or (iceberg_table_write_target_file_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 1073741824)) or (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "flag_target"
@@ -955,7 +979,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(((iceberg_table_parquet_row_group_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} < bool 8388608) or (iceberg_table_parquet_row_group_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 536870912) or (iceberg_table_parquet_row_group_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool iceberg_table_write_target_file_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"})) or (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(((iceberg_table_parquet_row_group_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} < bool 8388608) or (iceberg_table_parquet_row_group_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 536870912) or (iceberg_table_parquet_row_group_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool iceberg_table_write_target_file_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"})) or (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "flag_rowgroup"
@@ -966,7 +990,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join((((iceberg_table_files_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} / clamp_min(iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, 1)) < bool (0.25 * iceberg_table_write_target_file_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"})) * (iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 100)) or (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join((((iceberg_table_files_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} / clamp_min(iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}, 1)) < bool (0.25 * iceberg_table_write_target_file_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"})) * (iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 100)) or (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "flag_avg"
@@ -977,7 +1001,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join((max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\",distribution_mode=\"none\"} and on (exported_namespace, catalog, ref, namespace, table) (iceberg_table_partition_fields{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > 0))) or (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}) * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join((max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\",distribution_mode=\"none\"} and on (exported_namespace, catalog, ref, namespace, table) (iceberg_table_partition_fields{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > 0))) or (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_write_config{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"}) * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "flag_dist"
@@ -988,7 +1012,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(((iceberg_table_small_files_ratio{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 0.5) * (iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 100)) or (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(((iceberg_table_small_files_ratio{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 0.5) * (iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 100)) or (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "flag_small"
@@ -999,7 +1023,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(((iceberg_table_partition_skew_ratio{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 10) * (iceberg_table_partitions{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} >= bool 10)) or (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(((iceberg_table_partition_skew_ratio{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 10) * (iceberg_table_partitions{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} >= bool 10)) or (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "flag_skew"
@@ -1010,7 +1034,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join(((iceberg_table_partition_fields{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} == bool 0) * (iceberg_table_files_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 107374182400)) or (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join(((iceberg_table_partition_fields{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} == bool 0) * (iceberg_table_files_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 107374182400)) or (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "flag_unpart"
@@ -1021,7 +1045,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "max by (row_id) (label_join(label_join(label_join((iceberg_table_partitions{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 10000) or (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join((iceberg_table_partitions{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} > bool 10000) or (iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\",namespace=~\"$namespace\"} * 0), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
           "instant": true,
           "range": false,
           "refId": "flag_parts"
@@ -1037,7 +1061,7 @@
           "id": "filterFieldsByName",
           "options": {
             "include": {
-              "pattern": "^(catalog|ref|namespace|table|row_id|format|delete_mode|update_mode|merge_mode|distribution_mode|compression|spec_id|transforms|Trend #.+)$"
+              "pattern": "^(catalog|ref|exported_namespace|namespace|table|row_id|format|delete_mode|update_mode|merge_mode|distribution_mode|compression|spec_id|transforms|Trend #.+)$"
             }
           }
         },
@@ -1126,7 +1150,7 @@
         "definition": "label_values({__name__=~\"iceberg_catalog_up|iceberg_table_records\"}, exported_namespace)",
         "hide": 0,
         "includeAll": true,
-        "label": "exported_namespace",
+        "label": "namespace Iceberg",
         "multi": true,
         "name": "exported_namespace",
         "options": [],
@@ -1194,7 +1218,7 @@
         "definition": "label_values(iceberg_table_records{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}, namespace)",
         "hide": 0,
         "includeAll": true,
-        "label": "namespace",
+        "label": "namespace Kubernetes",
         "multi": true,
         "name": "namespace",
         "options": [],
