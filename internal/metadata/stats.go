@@ -76,6 +76,32 @@ type Stats struct {
 	PartitionFields     int
 	PartitionSpecID     int
 	PartitionTransforms string
+
+	// Retention comes from snapshots, the snapshot log, and refs already
+	// loaded with the metadata JSON. No extra warehouse read is involved.
+	// FirstSnapshot is the earliest retained snapshot, not table creation:
+	// expire trims the log. It is taken from the snapshot log, and from
+	// snapshots only when that log is empty.
+	FirstSnapshot    time.Time
+	FirstSnapshotSet bool
+	// Branches counts metadata refs of type branch. A table with only main
+	// is 1. Tags are not included, and these are not catalog refs.
+	Branches int
+	// LastReplace is the latest retained snapshot whose operation is replace.
+	// rewrite_data_files writes replace. Compaction stored as overwrite is
+	// not included. The series is absent when no such snapshot remains.
+	LastReplace    time.Time
+	LastReplaceSet bool
+	// Inactive data files and bytes estimate bytes still referenced by older
+	// snapshots: the sum of added-data-files and added-files-size over retained
+	// snapshots, minus the current totals. A file is counted in added-* once,
+	// in the snapshot that added it. The result is clamped at zero and is low
+	// when an older snapshot has no summary. InactiveSizeRatio is the inactive
+	// byte estimate divided by the sum of added-files-size, or zero when that
+	// sum is not positive.
+	InactiveDataFiles int64
+	InactiveFileBytes int64
+	InactiveSizeRatio float64
 }
 
 type parsed struct {
@@ -131,53 +157,62 @@ func statsFrom(meta table.Metadata) (Stats, error) {
 		SnapshotLogEntries: len(slices.Collect(meta.SnapshotLogs())),
 	}
 	applyWriteConfig(&stats, meta)
-	snap := meta.CurrentSnapshot()
-	if snap == nil {
-		return stats, nil
+	applyRetentionTimes(&stats, meta)
+	if snap := meta.CurrentSnapshot(); snap != nil {
+		if err := applyCurrentSnapshot(&stats, snap); err != nil {
+			return Stats{}, err
+		}
 	}
+	if err := applyInactive(&stats, meta); err != nil {
+		return Stats{}, err
+	}
+	return stats, nil
+}
+
+func applyCurrentSnapshot(stats *Stats, snap *table.Snapshot) error {
 	if snap.Summary == nil {
-		return Stats{}, fmt.Errorf("metadata: snapshot %d has no summary", snap.SnapshotID)
+		return fmt.Errorf("metadata: snapshot %d has no summary", snap.SnapshotID)
 	}
 	op, err := table.ValidOperation(string(snap.Summary.Operation))
 	if err != nil {
-		return Stats{}, fmt.Errorf("metadata: snapshot %d: %w", snap.SnapshotID, err)
+		return fmt.Errorf("metadata: snapshot %d: %w", snap.SnapshotID, err)
 	}
 	props := snap.Summary.Properties
 	records, err := summaryInt(props, propRecords)
 	if err != nil {
-		return Stats{}, err
+		return err
 	}
 	dataFiles, err := summaryInt(props, propDataFiles)
 	if err != nil {
-		return Stats{}, err
+		return err
 	}
 	fileSize, err := summaryInt(props, propFileSize)
 	if err != nil {
-		return Stats{}, err
+		return err
 	}
 	deleteFiles, err := summaryInt(props, propDeleteFiles)
 	if err != nil {
-		return Stats{}, err
+		return err
 	}
 	positionDeletes, err := summaryInt(props, propPositionDeletes)
 	if err != nil {
-		return Stats{}, err
+		return err
 	}
 	equalityDeletes, err := summaryInt(props, propEqualityDeletes)
 	if err != nil {
-		return Stats{}, err
+		return err
 	}
 	addedFiles, err := summaryInt(props, propAddedDataFiles)
 	if err != nil {
-		return Stats{}, err
+		return err
 	}
 	addedRecords, err := summaryInt(props, propAddedRecords)
 	if err != nil {
-		return Stats{}, err
+		return err
 	}
 	addedSize, err := summaryInt(props, propAddedFileSize)
 	if err != nil {
-		return Stats{}, err
+		return err
 	}
 	stats.HasSnapshot = true
 	stats.SnapshotID = snap.SnapshotID
@@ -192,7 +227,113 @@ func statsFrom(meta table.Metadata) (Stats, error) {
 	stats.AddedRecords = addedRecords
 	stats.AddedFileSizeBytes = addedSize
 	stats.Operation = string(op)
-	return stats, nil
+	return nil
+}
+
+func applyRetentionTimes(stats *Stats, meta table.Metadata) {
+	stats.Branches = branchCount(meta)
+	if ms, ok := earliestSnapshotMillis(meta); ok {
+		stats.FirstSnapshot = millis(ms)
+		stats.FirstSnapshotSet = true
+	}
+	if ms, ok := latestReplaceMillis(meta); ok {
+		stats.LastReplace = millis(ms)
+		stats.LastReplaceSet = true
+	}
+}
+
+func branchCount(meta table.Metadata) int {
+	n := 0
+	for _, ref := range meta.Refs() {
+		if ref.SnapshotRefType == table.BranchRef {
+			n++
+		}
+	}
+	return n
+}
+
+// earliestSnapshotMillis prefers the snapshot log. Snapshots are the fallback
+// only when the log is empty, so a log entry is not compared with snapshot
+// timestamps that expire may already have dropped from the other list.
+func earliestSnapshotMillis(meta table.Metadata) (int64, bool) {
+	var (
+		minMS int64
+		found bool
+	)
+	for entry := range meta.SnapshotLogs() {
+		if !found || entry.TimestampMs < minMS {
+			minMS = entry.TimestampMs
+			found = true
+		}
+	}
+	if found {
+		return minMS, true
+	}
+	snaps := meta.Snapshots()
+	if len(snaps) == 0 {
+		return 0, false
+	}
+	minMS = snaps[0].TimestampMs
+	for i := 1; i < len(snaps); i++ {
+		if snaps[i].TimestampMs < minMS {
+			minMS = snaps[i].TimestampMs
+		}
+	}
+	return minMS, true
+}
+
+func latestReplaceMillis(meta table.Metadata) (int64, bool) {
+	var (
+		maxMS int64
+		found bool
+	)
+	for _, snap := range meta.Snapshots() {
+		if snap.Summary == nil || snap.Summary.Operation != table.OpReplace {
+			continue
+		}
+		if !found || snap.TimestampMs > maxMS {
+			maxMS = snap.TimestampMs
+			found = true
+		}
+	}
+	return maxMS, found
+}
+
+func applyInactive(stats *Stats, meta table.Metadata) error {
+	var addedFiles, addedBytes int64
+	for _, snap := range meta.Snapshots() {
+		if snap.Summary == nil {
+			continue
+		}
+		files, err := summaryInt(snap.Summary.Properties, propAddedDataFiles)
+		if err != nil {
+			return fmt.Errorf("metadata: snapshot %d: %w", snap.SnapshotID, err)
+		}
+		size, err := summaryInt(snap.Summary.Properties, propAddedFileSize)
+		if err != nil {
+			return fmt.Errorf("metadata: snapshot %d: %w", snap.SnapshotID, err)
+		}
+		addedFiles += files
+		addedBytes += size
+	}
+	stats.InactiveDataFiles = nonNegative(addedFiles - stats.DataFiles)
+	stats.InactiveFileBytes = nonNegative(addedBytes - stats.FileSizeBytes)
+	stats.InactiveSizeRatio = inactiveRatio(stats.InactiveFileBytes, addedBytes)
+	return nil
+}
+
+func nonNegative(n int64) int64 {
+	if n < 0 {
+		return 0
+	}
+	return n
+}
+
+func inactiveRatio(inactive, added int64) float64 {
+	if inactive <= 0 || added <= 0 {
+		return 0
+	}
+	return float64(inactive) / float64(added)
 }
 
 func summaryInt(props iceberg.Properties, key string) (int64, error) {

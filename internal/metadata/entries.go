@@ -144,20 +144,31 @@ type entryState struct {
 }
 
 // fileAggregate is the file-level cache for one snapshot.
-// Partition values are reduced to max and skew and then discarded.
+// Partition values are reduced to min, avg, max, and skew and then discarded.
 type fileAggregate struct {
-	count         uint64
-	sum           float64
-	buckets       []uint64
-	files         int64
-	small         int64
-	partitions    int
-	maxBytes      int64
-	skew          float64
-	positionBytes int64
-	equalityBytes int64
-	deletes       bool
-	at            time.Time
+	count          uint64
+	sum            float64
+	buckets        []uint64
+	files          int64
+	small          int64
+	partitions     int
+	maxBytes       int64
+	minBytes       int64
+	avgBytes       float64
+	partFilesMin   int64
+	partFilesAvg   float64
+	partFilesMax   int64
+	partRecordsMin int64
+	partRecordsAvg float64
+	partRecordsMax int64
+	fileRecordsMin int64
+	fileRecordsAvg float64
+	fileRecordsMax int64
+	skew           float64
+	positionBytes  int64
+	equalityBytes  int64
+	deletes        bool
+	at             time.Time
 }
 
 type partBytes struct {
@@ -167,14 +178,17 @@ type partBytes struct {
 }
 
 type accumulator struct {
-	parts    map[string]*partBytes
-	buckets  []uint64
-	count    uint64
-	bytes    int64
-	files    int64
-	small    int64
-	position int64
-	equality int64
+	parts          map[string]*partBytes
+	buckets        []uint64
+	count          uint64
+	bytes          int64
+	files          int64
+	small          int64
+	fileRecords    int64
+	fileRecordsMin int64
+	fileRecordsMax int64
+	position       int64
+	equality       int64
 }
 
 func (c *Collector) startEntryWorkers() {
@@ -547,9 +561,18 @@ func (a *accumulator) addEntry(entry iceberg.ManifestEntry, content iceberg.Mani
 		}
 		return
 	}
+	records := df.Count()
 	a.files++
 	a.count++
 	a.bytes += size
+	a.fileRecords += records
+	if a.files == 1 {
+		a.fileRecordsMin = records
+		a.fileRecordsMax = records
+	} else {
+		a.fileRecordsMin = min(a.fileRecordsMin, records)
+		a.fileRecordsMax = max(a.fileRecordsMax, records)
+	}
 	if size < small {
 		a.small++
 	}
@@ -566,37 +589,82 @@ func (a *accumulator) addEntry(entry iceberg.ManifestEntry, content iceberg.Mani
 	}
 	part.files++
 	part.bytes += size
-	part.records += df.Count()
+	part.records += records
 }
 
 func (a *accumulator) finish(deletes bool) fileAggregate {
-	var maxBytes int64
-	var totalBytes int64
+	var (
+		maxBytes   int64
+		minBytes   int64
+		totalBytes int64
+		filesMin   int64
+		filesMax   int64
+		filesSum   int64
+		recordsMin int64
+		recordsMax int64
+		recordsSum int64
+		considered int
+	)
 	for _, part := range a.parts {
 		if part.files == 0 && part.records == 0 {
 			continue
 		}
-		totalBytes += part.bytes
-		if part.bytes > maxBytes {
+		if considered == 0 {
+			minBytes = part.bytes
 			maxBytes = part.bytes
+			filesMin = part.files
+			filesMax = part.files
+			recordsMin = part.records
+			recordsMax = part.records
+		} else {
+			minBytes = min(minBytes, part.bytes)
+			maxBytes = max(maxBytes, part.bytes)
+			filesMin = min(filesMin, part.files)
+			filesMax = max(filesMax, part.files)
+			recordsMin = min(recordsMin, part.records)
+			recordsMax = max(recordsMax, part.records)
 		}
+		totalBytes += part.bytes
+		filesSum += part.files
+		recordsSum += part.records
+		considered++
 	}
 	skew := 0.0
 	if len(a.parts) > 0 && totalBytes > 0 {
 		skew = float64(maxBytes) * float64(len(a.parts)) / float64(totalBytes)
 	}
+	var filesAvg, bytesAvg, recordsAvg, fileRecordsAvg float64
+	if considered > 0 {
+		filesAvg = float64(filesSum) / float64(considered)
+		bytesAvg = float64(totalBytes) / float64(considered)
+		recordsAvg = float64(recordsSum) / float64(considered)
+	}
+	if a.files > 0 {
+		fileRecordsAvg = float64(a.fileRecords) / float64(a.files)
+	}
 	agg := fileAggregate{
-		count:         a.count,
-		sum:           float64(a.bytes),
-		buckets:       slices.Clone(a.buckets),
-		files:         a.files,
-		small:         a.small,
-		partitions:    len(a.parts),
-		maxBytes:      maxBytes,
-		skew:          skew,
-		positionBytes: a.position,
-		equalityBytes: a.equality,
-		deletes:       deletes,
+		count:          a.count,
+		sum:            float64(a.bytes),
+		buckets:        slices.Clone(a.buckets),
+		files:          a.files,
+		small:          a.small,
+		partitions:     len(a.parts),
+		maxBytes:       maxBytes,
+		minBytes:       minBytes,
+		avgBytes:       bytesAvg,
+		partFilesMin:   filesMin,
+		partFilesAvg:   filesAvg,
+		partFilesMax:   filesMax,
+		partRecordsMin: recordsMin,
+		partRecordsAvg: recordsAvg,
+		partRecordsMax: recordsMax,
+		fileRecordsMin: a.fileRecordsMin,
+		fileRecordsAvg: fileRecordsAvg,
+		fileRecordsMax: a.fileRecordsMax,
+		skew:           skew,
+		positionBytes:  a.position,
+		equalityBytes:  a.equality,
+		deletes:        deletes,
 	}
 	a.parts = nil
 	return agg
@@ -711,7 +779,18 @@ func (c *Collector) emitEntries(ch chan<- prometheus.Metric, labels []string, st
 	}
 	ch <- prometheus.MustNewConstMetric(c.descs.smallRatio, prometheus.GaugeValue, ratio, labels...)
 	ch <- prometheus.MustNewConstMetric(c.descs.partitions, prometheus.GaugeValue, float64(agg.partitions), labels...)
+	ch <- prometheus.MustNewConstMetric(c.descs.partitionFilesMin, prometheus.GaugeValue, float64(agg.partFilesMin), labels...)
+	ch <- prometheus.MustNewConstMetric(c.descs.partitionFilesAvg, prometheus.GaugeValue, agg.partFilesAvg, labels...)
+	ch <- prometheus.MustNewConstMetric(c.descs.partitionFilesMax, prometheus.GaugeValue, float64(agg.partFilesMax), labels...)
+	ch <- prometheus.MustNewConstMetric(c.descs.partitionBytesMin, prometheus.GaugeValue, float64(agg.minBytes), labels...)
+	ch <- prometheus.MustNewConstMetric(c.descs.partitionBytesAvg, prometheus.GaugeValue, agg.avgBytes, labels...)
 	ch <- prometheus.MustNewConstMetric(c.descs.partitionMax, prometheus.GaugeValue, float64(agg.maxBytes), labels...)
+	ch <- prometheus.MustNewConstMetric(c.descs.partitionRecordsMin, prometheus.GaugeValue, float64(agg.partRecordsMin), labels...)
+	ch <- prometheus.MustNewConstMetric(c.descs.partitionRecordsAvg, prometheus.GaugeValue, agg.partRecordsAvg, labels...)
+	ch <- prometheus.MustNewConstMetric(c.descs.partitionRecordsMax, prometheus.GaugeValue, float64(agg.partRecordsMax), labels...)
+	ch <- prometheus.MustNewConstMetric(c.descs.fileRecordsMin, prometheus.GaugeValue, float64(agg.fileRecordsMin), labels...)
+	ch <- prometheus.MustNewConstMetric(c.descs.fileRecordsAvg, prometheus.GaugeValue, agg.fileRecordsAvg, labels...)
+	ch <- prometheus.MustNewConstMetric(c.descs.fileRecordsMax, prometheus.GaugeValue, float64(agg.fileRecordsMax), labels...)
 	ch <- prometheus.MustNewConstMetric(c.descs.partitionSkew, prometheus.GaugeValue, agg.skew, labels...)
 	if agg.deletes {
 		ch <- prometheus.MustNewConstMetric(

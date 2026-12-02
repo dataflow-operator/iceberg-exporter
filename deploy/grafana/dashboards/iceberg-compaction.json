@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Очередь компакции: мелкие файлы и перекос партиций. Пороги совпадают с warning-алертами file-level.",
+  "description": "Очередь компакции: мелкие файлы и перекос партиций. Пороги алертов — доля файлов меньше 32 МиБ и skew > 10. Отдельные таблицы: средний файл ниже 100 МиБ при data files > 2 и перекос с ratio от 30 и максимальной партицией от 30 МиБ.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -1274,6 +1274,437 @@
               "Trend #partitions": "партиции",
               "Trend #partmax": "max байты",
               "Trend #cache": "возраст кэша"
+            },
+            "indexByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Средний размер текущего snapshot ниже 100 МиБ (104857600 байт) и data files > 2. Это не порог алерта 32 МиБ. Дата compaction в сериях нет.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "exported_namespace"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "namespace Iceberg"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^table$"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Таблица",
+                    "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__data.fields.exported_namespace}&var-catalog=${__data.fields.catalog}&var-ref=${__data.fields.ref}&var-namespace=${__data.fields.namespace}&var-table=${__data.fields.table}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "Trend #files$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "gradient"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "Trend #bytes$|Trend #avg$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "gradient"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 39
+      },
+      "id": 9,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "data files"
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "max by (row_id, catalog, ref, exported_namespace, namespace, table) (label_join(label_join(label_join(label_join(((iceberg_table_files_size_bytes / clamp_min(iceberg_table_data_files, 1) < 104857600 and iceberg_table_data_files > 2) and on (exported_namespace, catalog, ref, namespace, table) max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_has_snapshot{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"})), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "instant": true,
+          "range": false,
+          "refId": "avg"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join((iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"} and on (exported_namespace, catalog, ref, namespace, table) ((iceberg_table_files_size_bytes / clamp_min(iceberg_table_data_files, 1) < 104857600 and iceberg_table_data_files > 2) and on (exported_namespace, catalog, ref, namespace, table) max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_has_snapshot{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "instant": true,
+          "range": false,
+          "refId": "files"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join((iceberg_table_files_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"} and on (exported_namespace, catalog, ref, namespace, table) ((iceberg_table_files_size_bytes / clamp_min(iceberg_table_data_files, 1) < 104857600 and iceberg_table_data_files > 2) and on (exported_namespace, catalog, ref, namespace, table) max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_has_snapshot{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "instant": true,
+          "range": false,
+          "refId": "bytes"
+        }
+      ],
+      "title": "Средний файл ниже 100 МиБ",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "timeSeriesTable",
+          "options": {}
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "pattern": "^(exported_namespace|namespace|catalog|ref|table|row_id|Trend #.+)$"
+            }
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "row_id",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "row_id": true
+            },
+            "renameByName": {
+              "Trend #avg": "средний размер",
+              "Trend #files": "data files",
+              "Trend #bytes": "байты"
+            },
+            "indexByName": {}
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "skew >= 30 и максимальная партиция от 30 МиБ (31457280 байт), чтобы мелкие таблицы не попадали в топ. Байты — размер таблицы, max байты — размер самой большой партиции.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "exported_namespace"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "namespace Iceberg"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^table$"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Таблица",
+                    "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__data.fields.exported_namespace}&var-catalog=${__data.fields.catalog}&var-ref=${__data.fields.ref}&var-namespace=${__data.fields.namespace}&var-table=${__data.fields.table}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "Trend #skew$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "gradient"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 30
+                    },
+                    {
+                      "color": "red",
+                      "value": 100
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "Trend #partitions$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "Trend #partmax$|Trend #bytes$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 51
+      },
+      "id": 10,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "байты"
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "max by (row_id, catalog, ref, exported_namespace, namespace, table) (label_join(label_join(label_join(label_join(((iceberg_table_partition_skew_ratio >= 30 and iceberg_table_partition_bytes_max >= 31457280) and on (exported_namespace, catalog, ref, namespace, table) max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_has_snapshot{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"})), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "instant": true,
+          "range": false,
+          "refId": "skew"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join((iceberg_table_partitions{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"} and on (exported_namespace, catalog, ref, namespace, table) ((iceberg_table_partition_skew_ratio >= 30 and iceberg_table_partition_bytes_max >= 31457280) and on (exported_namespace, catalog, ref, namespace, table) max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_has_snapshot{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "instant": true,
+          "range": false,
+          "refId": "partitions"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join((iceberg_table_partition_bytes_max{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"} and on (exported_namespace, catalog, ref, namespace, table) ((iceberg_table_partition_skew_ratio >= 30 and iceberg_table_partition_bytes_max >= 31457280) and on (exported_namespace, catalog, ref, namespace, table) max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_has_snapshot{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "instant": true,
+          "range": false,
+          "refId": "partmax"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "max by (row_id) (label_join(label_join(label_join(label_join((iceberg_table_files_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"} and on (exported_namespace, catalog, ref, namespace, table) ((iceberg_table_partition_skew_ratio >= 30 and iceberg_table_partition_bytes_max >= 31457280) and on (exported_namespace, catalog, ref, namespace, table) max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_has_snapshot{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))), \"row_id\", \"/\", \"catalog\", \"ref\"), \"row_id\", \"/\", \"row_id\", \"exported_namespace\"), \"row_id\", \"/\", \"row_id\", \"namespace\"), \"row_id\", \"/\", \"row_id\", \"table\"))",
+          "instant": true,
+          "range": false,
+          "refId": "bytes"
+        }
+      ],
+      "title": "Перекос, ratio от 30",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "timeSeriesTable",
+          "options": {}
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "pattern": "^(exported_namespace|namespace|catalog|ref|table|row_id|Trend #.+)$"
+            }
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "row_id",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "row_id": true
+            },
+            "renameByName": {
+              "Trend #skew": "skew",
+              "Trend #partitions": "партиции",
+              "Trend #partmax": "max байты",
+              "Trend #bytes": "байты"
             },
             "indexByName": {}
           }

@@ -19,6 +19,7 @@
 // while rendering /metrics, so the scrape itself does not take the collector
 // lock. Workers read
 // data-file entries in the background, and delete manifests only when that
-// scan is enabled. Collect republishes the histogram, small-file ratio, and
-// partition skew from memory, so a scrape does not wait on those reads.
+// scan is enabled. Collect republishes the histogram, small-file ratio,
+// partition skew, and partition and file-record ranges from memory, so a
+// scrape does not wait on those reads.
 package metadata

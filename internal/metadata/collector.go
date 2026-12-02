@@ -669,6 +669,16 @@ func (c *Collector) emit(ch chan<- prometheus.Metric, key seriesKey, pub publish
 	ch <- prometheus.MustNewConstMetric(c.descs.addedDataFiles, prometheus.GaugeValue, float64(stats.AddedDataFiles), labels...)
 	ch <- prometheus.MustNewConstMetric(c.descs.addedRecords, prometheus.GaugeValue, float64(stats.AddedRecords), labels...)
 	ch <- prometheus.MustNewConstMetric(c.descs.addedFileSize, prometheus.GaugeValue, float64(stats.AddedFileSizeBytes), labels...)
+	if stats.FirstSnapshotSet {
+		ch <- prometheus.MustNewConstMetric(c.descs.firstSnapshot, prometheus.GaugeValue, unixSeconds(stats.FirstSnapshot), labels...)
+	}
+	ch <- prometheus.MustNewConstMetric(c.descs.branches, prometheus.GaugeValue, float64(stats.Branches), labels...)
+	if stats.LastReplaceSet {
+		ch <- prometheus.MustNewConstMetric(c.descs.lastReplace, prometheus.GaugeValue, unixSeconds(stats.LastReplace), labels...)
+	}
+	ch <- prometheus.MustNewConstMetric(c.descs.inactiveFiles, prometheus.GaugeValue, float64(stats.InactiveDataFiles), labels...)
+	ch <- prometheus.MustNewConstMetric(c.descs.inactiveBytes, prometheus.GaugeValue, float64(stats.InactiveFileBytes), labels...)
+	ch <- prometheus.MustNewConstMetric(c.descs.inactiveRatio, prometheus.GaugeValue, stats.InactiveSizeRatio, labels...)
 	if stats.Operation != "" {
 		ch <- prometheus.MustNewConstMetric(c.descs.operation, prometheus.GaugeValue, 1, append(append([]string{}, labels...), stats.Operation)...)
 	}
@@ -733,41 +743,58 @@ func unixSeconds(t time.Time) float64 {
 }
 
 type metricDescs struct {
-	hasSnapshot      *prometheus.Desc
-	formatVersion    *prometheus.Desc
-	snapshotAge      *prometheus.Desc
-	lastUpdated      *prometheus.Desc
-	snapshots        *prometheus.Desc
-	metadataLog      *prometheus.Desc
-	snapshotLog      *prometheus.Desc
-	records          *prometheus.Desc
-	dataFiles        *prometheus.Desc
-	fileSize         *prometheus.Desc
-	deleteFiles      *prometheus.Desc
-	positionDeletes  *prometheus.Desc
-	equalityDeletes  *prometheus.Desc
-	addedDataFiles   *prometheus.Desc
-	addedRecords     *prometheus.Desc
-	addedFileSize    *prometheus.Desc
-	operation        *prometheus.Desc
-	partitionSpecs   *prometheus.Desc
-	manifests        *prometheus.Desc
-	scrapeError      *prometheus.Desc
-	fileSizeHist     *prometheus.Desc
-	smallRatio       *prometheus.Desc
-	partitions       *prometheus.Desc
-	partitionMax     *prometheus.Desc
-	partitionSkew    *prometheus.Desc
-	deleteBytes      *prometheus.Desc
-	manifestCacheAge *prometheus.Desc
-	manifestQueue    *prometheus.Desc
-	writeConfig      *prometheus.Desc
-	targetFileSize   *prometheus.Desc
-	rowGroupSize     *prometheus.Desc
-	pageSize         *prometheus.Desc
-	manifestTarget   *prometheus.Desc
-	partitionFields  *prometheus.Desc
-	partitionSpec    *prometheus.Desc
+	hasSnapshot         *prometheus.Desc
+	formatVersion       *prometheus.Desc
+	snapshotAge         *prometheus.Desc
+	lastUpdated         *prometheus.Desc
+	snapshots           *prometheus.Desc
+	metadataLog         *prometheus.Desc
+	snapshotLog         *prometheus.Desc
+	records             *prometheus.Desc
+	dataFiles           *prometheus.Desc
+	fileSize            *prometheus.Desc
+	deleteFiles         *prometheus.Desc
+	positionDeletes     *prometheus.Desc
+	equalityDeletes     *prometheus.Desc
+	addedDataFiles      *prometheus.Desc
+	addedRecords        *prometheus.Desc
+	addedFileSize       *prometheus.Desc
+	firstSnapshot       *prometheus.Desc
+	branches            *prometheus.Desc
+	lastReplace         *prometheus.Desc
+	inactiveFiles       *prometheus.Desc
+	inactiveBytes       *prometheus.Desc
+	inactiveRatio       *prometheus.Desc
+	operation           *prometheus.Desc
+	partitionSpecs      *prometheus.Desc
+	manifests           *prometheus.Desc
+	scrapeError         *prometheus.Desc
+	fileSizeHist        *prometheus.Desc
+	smallRatio          *prometheus.Desc
+	partitions          *prometheus.Desc
+	partitionMax        *prometheus.Desc
+	partitionFilesMin   *prometheus.Desc
+	partitionFilesAvg   *prometheus.Desc
+	partitionFilesMax   *prometheus.Desc
+	partitionBytesMin   *prometheus.Desc
+	partitionBytesAvg   *prometheus.Desc
+	partitionRecordsMin *prometheus.Desc
+	partitionRecordsAvg *prometheus.Desc
+	partitionRecordsMax *prometheus.Desc
+	fileRecordsMin      *prometheus.Desc
+	fileRecordsAvg      *prometheus.Desc
+	fileRecordsMax      *prometheus.Desc
+	partitionSkew       *prometheus.Desc
+	deleteBytes         *prometheus.Desc
+	manifestCacheAge    *prometheus.Desc
+	manifestQueue       *prometheus.Desc
+	writeConfig         *prometheus.Desc
+	targetFileSize      *prometheus.Desc
+	rowGroupSize        *prometheus.Desc
+	pageSize            *prometheus.Desc
+	manifestTarget      *prometheus.Desc
+	partitionFields     *prometheus.Desc
+	partitionSpec       *prometheus.Desc
 }
 
 func newDescs(smallFileBytes int64) metricDescs {
@@ -853,6 +880,36 @@ func newDescs(smallFileBytes int64) metricDescs {
 			"Bytes added by the current snapshot.",
 			labels, nil,
 		),
+		firstSnapshot: prometheus.NewDesc(
+			"iceberg_table_first_snapshot_timestamp_seconds",
+			"Unix time of the earliest retained snapshot. Taken from the snapshot log, or from snapshots when the log is empty. Absent when both are empty. This is not table creation time: expire drops the log.",
+			labels, nil,
+		),
+		branches: prometheus.NewDesc(
+			"iceberg_table_branches",
+			"Metadata refs with type branch. A table that only has main is 1. Tags are not counted. These are branches inside table metadata, not catalog refs.",
+			labels, nil,
+		),
+		lastReplace: prometheus.NewDesc(
+			"iceberg_table_last_replace_timestamp_seconds",
+			"Unix time of the latest retained snapshot whose operation is replace. rewrite_data_files records replace. Absent when no retained snapshot is replace, including compaction stored as overwrite.",
+			labels, nil,
+		),
+		inactiveFiles: prometheus.NewDesc(
+			"iceberg_table_inactive_data_files",
+			"Estimated data files still referenced only by older snapshots: sum of added-data-files across retained snapshots, minus total-data-files of the current snapshot, clamped at zero. A file is counted once, in the snapshot that added it. The estimate is low when an older snapshot has no summary.",
+			labels, nil,
+		),
+		inactiveBytes: prometheus.NewDesc(
+			"iceberg_table_inactive_files_size_bytes",
+			"Estimated data-file bytes still referenced only by older snapshots: sum of added-files-size across retained snapshots, minus total-files-size of the current snapshot, clamped at zero. A file is counted once, in the snapshot that added it. The estimate is low when an older snapshot has no summary.",
+			labels, nil,
+		),
+		inactiveRatio: prometheus.NewDesc(
+			"iceberg_table_inactive_size_ratio",
+			"Share of added-files-size that is not in the current snapshot. Zero when the sum of added-files-size is not positive or the inactive estimate is zero.",
+			labels, nil,
+		),
 		operation: prometheus.NewDesc(
 			"iceberg_table_last_snapshot_info",
 			"1 for the operation that produced the current snapshot.",
@@ -891,6 +948,61 @@ func newDescs(smallFileBytes int64) metricDescs {
 		partitionMax: prometheus.NewDesc(
 			"iceberg_table_partition_bytes_max",
 			"Largest partition size in bytes among live data files. Served from the manifest-entry cache on every scrape.",
+			labels, nil,
+		),
+		partitionFilesMin: prometheus.NewDesc(
+			"iceberg_table_partition_files_min",
+			"Fewest live data files in one partition. Zero when the snapshot has no live data files. Served from the manifest-entry cache on every scrape.",
+			labels, nil,
+		),
+		partitionFilesAvg: prometheus.NewDesc(
+			"iceberg_table_partition_files_avg",
+			"Mean live data files per partition. Zero when the snapshot has no live data files. Served from the manifest-entry cache on every scrape.",
+			labels, nil,
+		),
+		partitionFilesMax: prometheus.NewDesc(
+			"iceberg_table_partition_files_max",
+			"Most live data files in one partition. Zero when the snapshot has no live data files. Served from the manifest-entry cache on every scrape.",
+			labels, nil,
+		),
+		partitionBytesMin: prometheus.NewDesc(
+			"iceberg_table_partition_bytes_min",
+			"Smallest partition size in bytes among live data files. Zero when the snapshot has no live data files. Served from the manifest-entry cache on every scrape.",
+			labels, nil,
+		),
+		partitionBytesAvg: prometheus.NewDesc(
+			"iceberg_table_partition_bytes_avg",
+			"Mean partition size in bytes among live data files. Zero when the snapshot has no live data files. Served from the manifest-entry cache on every scrape.",
+			labels, nil,
+		),
+		partitionRecordsMin: prometheus.NewDesc(
+			"iceberg_table_partition_records_min",
+			"Fewest records in one partition among live data files. Zero when the snapshot has no live data files. Served from the manifest-entry cache on every scrape.",
+			labels, nil,
+		),
+		partitionRecordsAvg: prometheus.NewDesc(
+			"iceberg_table_partition_records_avg",
+			"Mean records per partition among live data files. Zero when the snapshot has no live data files. Served from the manifest-entry cache on every scrape.",
+			labels, nil,
+		),
+		partitionRecordsMax: prometheus.NewDesc(
+			"iceberg_table_partition_records_max",
+			"Most records in one partition among live data files. Zero when the snapshot has no live data files. Served from the manifest-entry cache on every scrape.",
+			labels, nil,
+		),
+		fileRecordsMin: prometheus.NewDesc(
+			"iceberg_table_file_records_min",
+			"Fewest records in one live data file. Zero when the snapshot has no live data files. Served from the manifest-entry cache on every scrape.",
+			labels, nil,
+		),
+		fileRecordsAvg: prometheus.NewDesc(
+			"iceberg_table_file_records_avg",
+			"Mean records per live data file. Zero when the snapshot has no live data files. Served from the manifest-entry cache on every scrape.",
+			labels, nil,
+		),
+		fileRecordsMax: prometheus.NewDesc(
+			"iceberg_table_file_records_max",
+			"Most records in one live data file. Zero when the snapshot has no live data files. Served from the manifest-entry cache on every scrape.",
 			labels, nil,
 		),
 		partitionSkew: prometheus.NewDesc(
@@ -969,6 +1081,12 @@ func (d metricDescs) describe(ch chan<- *prometheus.Desc) {
 		d.addedDataFiles,
 		d.addedRecords,
 		d.addedFileSize,
+		d.firstSnapshot,
+		d.branches,
+		d.lastReplace,
+		d.inactiveFiles,
+		d.inactiveBytes,
+		d.inactiveRatio,
 		d.operation,
 		d.partitionSpecs,
 		d.manifests,
@@ -977,6 +1095,17 @@ func (d metricDescs) describe(ch chan<- *prometheus.Desc) {
 		d.smallRatio,
 		d.partitions,
 		d.partitionMax,
+		d.partitionFilesMin,
+		d.partitionFilesAvg,
+		d.partitionFilesMax,
+		d.partitionBytesMin,
+		d.partitionBytesAvg,
+		d.partitionRecordsMin,
+		d.partitionRecordsAvg,
+		d.partitionRecordsMax,
+		d.fileRecordsMin,
+		d.fileRecordsAvg,
+		d.fileRecordsMax,
 		d.partitionSkew,
 		d.deleteBytes,
 		d.manifestCacheAge,

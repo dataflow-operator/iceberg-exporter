@@ -2733,6 +2733,101 @@
       ],
       "title": "Манифесты, top 20",
       "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Текущий partition spec без полей: iceberg_table_partition_fields == 0. Top 20 по байтам текущего snapshot.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "Таблица",
+              "url": "/d/iceberg-table?${__url_time_range}&var-exported_namespace=${__field.labels.exported_namespace}&var-catalog=${__field.labels.catalog}&var-ref=${__field.labels.ref}&var-namespace=${__field.labels.namespace}&var-table=${__field.labels.table}",
+              "targetBlank": false
+            }
+          ],
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 90
+      },
+      "id": 52,
+      "options": {
+        "barRadius": 0,
+        "barWidth": 0.9,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "topk(20, max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_files_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) and (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_partition_fields{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) == 0))",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "legendFormat": "{{exported_namespace}}.{{table}}"
+        }
+      ],
+      "title": "Непартиционированные, top 20",
+      "type": "barchart"
     }
   ],
   "refresh": "1m",

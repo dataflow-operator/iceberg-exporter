@@ -56,6 +56,12 @@ func TestParseSnapshotSummary(t *testing.T) {
 	if s.LastUpdated.UnixMilli() != 1_700_000_000_000 || s.SnapshotTime.UnixMilli() != 1_700_000_000_000 {
 		t.Fatalf("times last=%s snap=%s", s.LastUpdated, s.SnapshotTime)
 	}
+	if !s.FirstSnapshotSet || s.FirstSnapshot.UnixMilli() != 1_700_000_000_000 || s.Branches != 1 || s.LastReplaceSet {
+		t.Fatalf("retention %+v", s)
+	}
+	if s.InactiveDataFiles != 0 || s.InactiveFileBytes != 0 || s.InactiveSizeRatio != 0 {
+		t.Fatalf("inactive %+v", s)
+	}
 	if got.manifestList != currentManifestList {
 		t.Fatalf("manifest list %q", got.manifestList)
 	}
@@ -73,6 +79,60 @@ func TestParseEmptyTable(t *testing.T) {
 	}
 	if s.FormatVersion != 2 || s.MetadataLogEntries != 1 || s.Snapshots != 0 {
 		t.Fatalf("logs %+v", s)
+	}
+	if s.FirstSnapshotSet || s.LastReplaceSet || s.Branches != 0 {
+		t.Fatalf("empty retention %+v", s)
+	}
+	if s.InactiveDataFiles != 0 || s.InactiveFileBytes != 0 || s.InactiveSizeRatio != 0 {
+		t.Fatalf("empty inactive %+v", s)
+	}
+}
+
+func TestParseRetentionFromMetadata(t *testing.T) {
+	t.Parallel()
+	got, err := Parse(historyMetadata())
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	s := got.Stats
+	if !s.FirstSnapshotSet || s.FirstSnapshot.UnixMilli() != 1000 {
+		t.Fatalf("first snapshot %s set=%v, want log minimum 1000ms", s.FirstSnapshot, s.FirstSnapshotSet)
+	}
+	if s.Branches != 2 {
+		t.Fatalf("branches = %d, want 2", s.Branches)
+	}
+	if !s.LastReplaceSet || s.LastReplace.UnixMilli() != 3000 {
+		t.Fatalf("last replace %s set=%v, want 3000ms", s.LastReplace, s.LastReplaceSet)
+	}
+	if s.InactiveDataFiles != 10 || s.InactiveFileBytes != 900 || s.InactiveSizeRatio != 900.0/1600.0 {
+		t.Fatalf("inactive files=%d bytes=%d ratio=%v", s.InactiveDataFiles, s.InactiveFileBytes, s.InactiveSizeRatio)
+	}
+
+	noLog := []byte(strings.Replace(string(historyMetadata()), `"snapshot-log": [
+			{"snapshot-id": 1, "timestamp-ms": 5000},
+			{"snapshot-id": 3, "timestamp-ms": 1000}
+		]`, `"snapshot-log": []`, 1))
+	got, err = Parse(noLog)
+	if err != nil {
+		t.Fatalf("parse without log: %v", err)
+	}
+	if !got.Stats.FirstSnapshotSet || got.Stats.FirstSnapshot.UnixMilli() != 100 {
+		t.Fatalf("fallback first snapshot %s", got.Stats.FirstSnapshot)
+	}
+
+	clamped := []byte(strings.Replace(string(historyMetadata()), `"total-data-files": "6"`, `"total-data-files": "100"`, 1))
+	clamped = []byte(strings.Replace(string(clamped), `"total-files-size": "700"`, `"total-files-size": "5000"`, 1))
+	got, err = Parse(clamped)
+	if err != nil {
+		t.Fatalf("parse clamped: %v", err)
+	}
+	if got.Stats.InactiveDataFiles != 0 || got.Stats.InactiveFileBytes != 0 || got.Stats.InactiveSizeRatio != 0 {
+		t.Fatalf("negative estimate was published: %+v", got.Stats)
+	}
+
+	bad := []byte(strings.Replace(string(historyMetadata()), `"added-data-files": "10"`, `"added-data-files": "nope"`, 1))
+	if _, err := Parse(bad); err == nil {
+		t.Fatal("non-numeric added-data-files on an old snapshot was accepted")
 	}
 }
 
@@ -135,6 +195,14 @@ func TestUpdateUsesEmbeddedMetadata(t *testing.T) {
 	requireGauge(t, got, "iceberg_table_last_snapshot_added_data_files{"+prefix+"}", 2)
 	requireGauge(t, got, "iceberg_table_last_snapshot_added_records{"+prefix+"}", 10)
 	requireGauge(t, got, "iceberg_table_last_snapshot_added_files_size_bytes{"+prefix+"}", 800)
+	requireGauge(t, got, "iceberg_table_branches{"+prefix+"}", 1)
+	requireGauge(t, got, "iceberg_table_first_snapshot_timestamp_seconds{"+prefix+"}", 1_700_000_000)
+	requireGauge(t, got, "iceberg_table_inactive_data_files{"+prefix+"}", 0)
+	requireGauge(t, got, "iceberg_table_inactive_files_size_bytes{"+prefix+"}", 0)
+	requireGauge(t, got, "iceberg_table_inactive_size_ratio{"+prefix+"}", 0)
+	if _, ok := got["iceberg_table_last_replace_timestamp_seconds{"+prefix+"}"]; ok {
+		t.Fatal("overwrite was published as replace")
+	}
 	requireGauge(t, got, "iceberg_table_has_snapshot{"+prefix+"}", 1)
 	requireGauge(t, got, "iceberg_table_format_version{"+prefix+"}", 2)
 	requireGauge(t, got, "iceberg_table_snapshot_age_seconds{"+prefix+"}", 100)
@@ -921,6 +989,114 @@ func manifestFile(t *testing.T, path string, content iceberg.ManifestContent, sp
 		SequenceNum(1, 1).
 		AddedFiles(1).
 		Build()
+}
+
+func TestUpdatePublishesRetentionGauges(t *testing.T) {
+	t.Parallel()
+	body := historyMetadata()
+	reader := &memReader{files: map[string][]byte{
+		currentManifestList: oneDataManifest(t),
+	}}
+	c := NewCollector(reader)
+	err := c.Update(context.Background(), []Table{{
+		Catalog: "prod",
+		Ref:     "main",
+		Pointer: catalog.TablePointer{
+			ContentID:        "nessie-1",
+			Namespace:        "db",
+			Name:             "events",
+			MetadataLocation: "s3://wh/db/events/metadata/v1.metadata.json",
+			SnapshotID:       snap(3),
+			Metadata:         body,
+		},
+	}})
+	if err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	got := samples(t, c)
+	prefix := `catalog=prod,namespace=db,ref=main,table=events`
+	requireGauge(t, got, "iceberg_table_first_snapshot_timestamp_seconds{"+prefix+"}", 1)
+	requireGauge(t, got, "iceberg_table_branches{"+prefix+"}", 2)
+	requireGauge(t, got, "iceberg_table_last_replace_timestamp_seconds{"+prefix+"}", 3)
+	requireGauge(t, got, "iceberg_table_inactive_data_files{"+prefix+"}", 10)
+	requireGauge(t, got, "iceberg_table_inactive_files_size_bytes{"+prefix+"}", 900)
+	requireGauge(t, got, "iceberg_table_inactive_size_ratio{"+prefix+"}", 900.0/1600.0)
+}
+
+func historyMetadata() []byte {
+	return []byte(`{
+		"format-version": 2,
+		"table-uuid": "` + tableUUID + `",
+		"location": "s3://wh/db/events",
+		"last-sequence-number": 3,
+		"last-updated-ms": 9000,
+		"last-column-id": 1,
+		"schemas": [{
+			"schema-id": 0,
+			"type": "struct",
+			"fields": [{"id": 1, "name": "id", "required": true, "type": "long"}]
+		}],
+		"current-schema-id": 0,
+		"partition-specs": [{"spec-id": 0, "fields": []}],
+		"default-spec-id": 0,
+		"last-partition-id": 999,
+		"properties": {},
+		"sort-orders": [{"order-id": 0, "fields": []}],
+		"default-sort-order-id": 0,
+		"current-snapshot-id": 3,
+		"refs": {
+			"main": {"snapshot-id": 3, "type": "branch"},
+			"feature": {"snapshot-id": 2, "type": "branch"},
+			"audit": {"snapshot-id": 1, "type": "tag"}
+		},
+		"snapshots": [
+			{
+				"snapshot-id": 1,
+				"sequence-number": 1,
+				"timestamp-ms": 100,
+				"manifest-list": "s3://wh/db/events/metadata/snap-1.avro",
+				"summary": {"operation": "append", "added-data-files": "10", "added-files-size": "1000"}
+			},
+			{
+				"snapshot-id": 2,
+				"parent-snapshot-id": 1,
+				"sequence-number": 2,
+				"timestamp-ms": 3000,
+				"manifest-list": "s3://wh/db/events/metadata/snap-2.avro",
+				"summary": {"operation": "replace", "added-data-files": "4", "added-files-size": "400"}
+			},
+			{
+				"snapshot-id": 9,
+				"sequence-number": 2,
+				"timestamp-ms": 4000,
+				"manifest-list": "s3://wh/db/events/metadata/snap-9.avro"
+			},
+			{
+				"snapshot-id": 3,
+				"parent-snapshot-id": 2,
+				"sequence-number": 3,
+				"timestamp-ms": 9000,
+				"manifest-list": "` + currentManifestList + `",
+				"summary": {
+					"operation": "append",
+					"total-records": "6",
+					"total-data-files": "6",
+					"total-files-size": "700",
+					"total-delete-files": "0",
+					"total-position-deletes": "0",
+					"total-equality-deletes": "0",
+					"added-data-files": "2",
+					"added-records": "2",
+					"added-files-size": "200"
+				}
+			}
+		],
+		"snapshot-log": [
+			{"snapshot-id": 1, "timestamp-ms": 5000},
+			{"snapshot-id": 3, "timestamp-ms": 1000}
+		],
+		"metadata-log": []
+	}`)
 }
 
 func embeddedManifestMetadata() []byte {

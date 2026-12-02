@@ -83,6 +83,7 @@ Top 20 рисуются `barchart` по instant-значению: возраст
 - доля таблиц с `iceberg_table_format_version` 1, 2 и 3
 - число таблиц по `operation`, где `iceberg_table_last_snapshot_info == 1`
 - пустые таблицы: `count by (exported_namespace)` при `iceberg_table_has_snapshot == 0`. Полный список не выводится и не алертится
+- непартиционированные: `topk(20, max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_files_size_bytes) and (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_partition_fields) == 0))`
 - `iceberg_ref_tables_diverged`. Для feature-веток расхождение ожидаемо, отдельного правила по умолчанию нет. Своё правило имеет смысл только на пару prod-ref, если такой процесс есть. Панель остаётся `timeseries`
 
 | Алерт | Severity | For | Условие |
@@ -143,7 +144,7 @@ File-level блок подписан как кэш:
 
 [iceberg-namespace-overview.json](../deploy/grafana/dashboards/iceberg-namespace-overview.json), uid `iceberg-namespace-overview`, заголовок «Iceberg: namespace».
 
-`stat` с площадью: число namespace, таблиц, байты, records. Горизонтальный `barchart` байтов и числа таблиц. `table` с gauge-ячейками: tables, bytes, records, files, пустые, старше 30 суток, мелкие файлы, skew, ошибки scrape. Строка открывает свежесть, компакцию и настройки с тем же `exported_namespace`.
+`stat` с площадью: число namespace, таблиц, байты, records. Горизонтальный `barchart` байтов и числа таблиц. `table` с gauge-ячейками: tables, bytes, records, активные data files, средний размер файла (`sum(iceberg_table_files_size_bytes) / sum(iceberg_table_data_files)`), сумма `iceberg_table_snapshots`, доля мелких файлов, пустые, старше 30 суток, число таблиц с мелкими файлами, skew, ошибки scrape. Доля мелких — сумма `iceberg_table_small_files_ratio * iceberg_table_data_files` / сумма data files по таблицам, у которых серия ratio есть. Строка открывает свежесть, компакцию и настройки с тем же `exported_namespace`.
 
 ### Свежесть
 
@@ -155,7 +156,7 @@ File-level блок подписан как кэш:
 
 [iceberg-compaction.json](../deploy/grafana/dashboards/iceberg-compaction.json), uid `iceberg-compaction`, заголовок «Iceberg: компакция».
 
-Пороги те же, что у алертов: `iceberg_table_small_files_ratio > 0.5` и `iceberg_table_data_files > 100`, `iceberg_table_partition_skew_ratio > 10` и `iceberg_table_partitions >= 10`. `stat` и горизонтальный `barchart` по namespace. Две `table` с gauge-ячейками: мелкие файлы (ratio, data files, байты, средний размер, возраст кэша) и skew (ratio, partitions, max bytes, возраст кэша). `gauge` «кэш старше 2 ч» считает таблицы с `iceberg_table_manifest_cache_age_seconds > 7200`, чтобы очередь не читали при протухшем скане.
+Пороги те же, что у алертов: `iceberg_table_small_files_ratio > 0.5` и `iceberg_table_data_files > 100`, `iceberg_table_partition_skew_ratio > 10` и `iceberg_table_partitions >= 10`. `stat` и горизонтальный `barchart` по namespace. Две `table` с gauge-ячейками: мелкие файлы (ratio, data files, байты, средний размер, возраст кэша) и skew (ratio, partitions, max bytes, возраст кэша). Рядом таблица «средний файл ниже 100 МиБ»: `iceberg_table_files_size_bytes / clamp_min(iceberg_table_data_files, 1) < 104857600` и `iceberg_table_data_files > 2`. И таблица перекоса с отсечкой: `iceberg_table_partition_skew_ratio >= 30` и `iceberg_table_partition_bytes_max >= 31457280`, колонка размера таблицы — `iceberg_table_files_size_bytes`. Дата compaction в эти таблицы не входит. `gauge` «кэш старше 2 ч» считает таблицы с `iceberg_table_manifest_cache_age_seconds > 7200`, чтобы очередь не читали при протухшем скане.
 
 ### Рост
 

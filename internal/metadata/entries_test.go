@@ -30,6 +30,18 @@ func TestAccumulatorSkewAndSmallFiles(t *testing.T) {
 	if agg.skew != wantSkew {
 		t.Fatalf("skew = %v, want %v", agg.skew, wantSkew)
 	}
+	if agg.partFilesMin != 1 || agg.partFilesMax != 2 || agg.partFilesAvg != 1.5 {
+		t.Fatalf("partition files min=%d avg=%v max=%d", agg.partFilesMin, agg.partFilesAvg, agg.partFilesMax)
+	}
+	if agg.minBytes != 400 || agg.avgBytes != 700 || agg.maxBytes != 1000 {
+		t.Fatalf("partition bytes min=%d avg=%v max=%d", agg.minBytes, agg.avgBytes, agg.maxBytes)
+	}
+	if agg.partRecordsMin != 2 || agg.partRecordsAvg != 3 || agg.partRecordsMax != 4 {
+		t.Fatalf("partition records min=%d avg=%v max=%d", agg.partRecordsMin, agg.partRecordsAvg, agg.partRecordsMax)
+	}
+	if agg.fileRecordsMin != 1 || agg.fileRecordsAvg != 2 || agg.fileRecordsMax != 4 {
+		t.Fatalf("file records min=%d avg=%v max=%d", agg.fileRecordsMin, agg.fileRecordsAvg, agg.fileRecordsMax)
+	}
 	if agg.partitions == 0 || len(acc.parts) != 0 {
 		t.Fatal("partition map was kept after the aggregate")
 	}
@@ -103,6 +115,27 @@ func TestAccumulatorDeleteBytesStayOutOfTheHistogram(t *testing.T) {
 	}
 }
 
+func TestAccumulatorFileRecordRangeIncludesZero(t *testing.T) {
+	t.Parallel()
+	acc := newAccumulator()
+	spec := iceberg.NewPartitionSpecID(0)
+	acc.addEntry(dataEntry(t, iceberg.EntryStatusADDED, spec, "empty", 10, 0, 0), iceberg.ManifestContentData, 0, 100)
+	acc.addEntry(dataEntry(t, iceberg.EntryStatusEXISTING, spec, "rows", 10, 5, 0), iceberg.ManifestContentData, 0, 100)
+	agg := acc.finish(false)
+	if agg.files != 2 || agg.partitions != 1 {
+		t.Fatalf("totals %+v", agg)
+	}
+	if agg.fileRecordsMin != 0 || agg.fileRecordsMax != 5 || agg.fileRecordsAvg != 2.5 {
+		t.Fatalf("file records min=%d avg=%v max=%d", agg.fileRecordsMin, agg.fileRecordsAvg, agg.fileRecordsMax)
+	}
+	if agg.partFilesMin != 2 || agg.partFilesAvg != 2 || agg.partFilesMax != 2 {
+		t.Fatalf("partition files %+v", agg)
+	}
+	if agg.partRecordsMin != 5 || agg.partRecordsAvg != 5 || agg.partRecordsMax != 5 || agg.minBytes != 20 || agg.maxBytes != 20 {
+		t.Fatalf("partition totals %+v", agg)
+	}
+}
+
 func TestPartitionKeySeparatesSpecs(t *testing.T) {
 	t.Parallel()
 	acc := newAccumulator()
@@ -121,6 +154,15 @@ func TestEmptyAggregateIsZero(t *testing.T) {
 	agg := acc.finish(true)
 	if agg.files != 0 || agg.partitions != 0 || agg.skew != 0 || agg.maxBytes != 0 || agg.sum != 0 {
 		t.Fatalf("empty %+v", agg)
+	}
+	if agg.minBytes != 0 || agg.avgBytes != 0 || agg.partFilesMin != 0 || agg.partFilesAvg != 0 || agg.partFilesMax != 0 {
+		t.Fatalf("empty partition range %+v", agg)
+	}
+	if agg.partRecordsMin != 0 || agg.partRecordsAvg != 0 || agg.partRecordsMax != 0 {
+		t.Fatalf("empty partition records %+v", agg)
+	}
+	if agg.fileRecordsMin != 0 || agg.fileRecordsAvg != 0 || agg.fileRecordsMax != 0 {
+		t.Fatalf("empty file records %+v", agg)
 	}
 	if len(agg.buckets) != len(fileSizeBucketBounds) {
 		t.Fatalf("buckets %v", agg.buckets)

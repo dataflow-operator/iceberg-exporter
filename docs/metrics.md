@@ -52,6 +52,12 @@ Labels таблиц: `catalog`, `ref`, `namespace`, `table`. `catalog` — им�
 | `iceberg_table_last_snapshot_added_data_files` | `added-data-files` текущего snapshot |
 | `iceberg_table_last_snapshot_added_records` | `added-records` |
 | `iceberg_table_last_snapshot_added_files_size_bytes` | `added-files-size` |
+| `iceberg_table_first_snapshot_timestamp_seconds` | unix-время самого раннего сохранённого snapshot. Берётся минимальный `timestamp-ms` из snapshot log, а если лог пуст — из списка snapshot. Серии нет, когда пусты оба. Это не дата создания таблицы: expire срезает лог |
+| `iceberg_table_branches` | число metadata ref с типом `branch`. У таблицы только с `main` это 1. Tag не считается. Это ветки внутри metadata, не ref каталога |
+| `iceberg_table_last_replace_timestamp_seconds` | unix-время самого позднего сохранённого snapshot с `operation=replace`. `rewrite_data_files` пишет `replace`. Серии нет, если такого snapshot не осталось, в том числе когда compaction записан как `overwrite` |
+| `iceberg_table_inactive_data_files` | оценка data files, которые держат только старые snapshot: сумма `added-data-files` по сохранённым snapshot минус `total-data-files` текущего, не ниже нуля. Файл входит в `added-*` один раз, в том snapshot, где его добавили. Оценка занижена, если у старого snapshot нет summary |
+| `iceberg_table_inactive_files_size_bytes` | та же оценка в байтах: сумма `added-files-size` минус `total-files-size` текущего, не ниже нуля |
+| `iceberg_table_inactive_size_ratio` | доля `added-files-size`, которой нет в текущем snapshot. 0, если сумма `added-files-size` не положительна или оценка неактивных байт равна нулю |
 | `iceberg_table_last_snapshot_info` | 1 для operation текущего snapshot. Дополнительный label `operation`: `append`, `overwrite`, `delete`, `replace` |
 | `iceberg_table_scrape_error` | 1, если последнее чтение таблицы упало на этом этапе. Дополнительный label `stage` |
 
@@ -115,7 +121,18 @@ iceberg_table_files_size_bytes / clamp_min(iceberg_table_data_files, 1)
 | `iceberg_table_file_size_bytes` | histogram | размер живых data files. Верхние границы bucket: 8 MiB, 32 MiB, 128 MiB, 512 MiB, 1 GiB (`le` 8388608, 33554432, 134217728, 536870912, 1073741824 и `+Inf`). Prometheus добавляет `_bucket`, `_sum`, `_count` |
 | `iceberg_table_small_files_ratio` | gauge | доля живых data files строго меньше порога. Порог в HELP, по умолчанию 33554432 байт. Файл ровно этого размера мелким не считается |
 | `iceberg_table_partitions` | gauge | число разных партиций среди живых data files. Значения партиций в labels не входят |
+| `iceberg_table_partition_files_min` | gauge | минимум числа живых data files в одной партиции. 0, если живых data files нет |
+| `iceberg_table_partition_files_avg` | gauge | среднее число живых data files на партицию. 0, если живых data files нет |
+| `iceberg_table_partition_files_max` | gauge | максимум числа живых data files в одной партиции. 0, если живых data files нет |
+| `iceberg_table_partition_bytes_min` | gauge | минимум байт одной партиции. 0, если живых data files нет |
+| `iceberg_table_partition_bytes_avg` | gauge | среднее байт партиции. 0, если живых data files нет |
 | `iceberg_table_partition_bytes_max` | gauge | максимум байт одной партиции |
+| `iceberg_table_partition_records_min` | gauge | минимум строк в одной партиции. 0, если живых data files нет |
+| `iceberg_table_partition_records_avg` | gauge | среднее число строк на партицию. 0, если живых data files нет |
+| `iceberg_table_partition_records_max` | gauge | максимум строк в одной партиции. 0, если живых data files нет |
+| `iceberg_table_file_records_min` | gauge | минимум строк в одном живом data file. 0, если живых data files нет |
+| `iceberg_table_file_records_avg` | gauge | среднее число строк в живом data file. 0, если живых data files нет |
+| `iceberg_table_file_records_max` | gauge | максимум строк в одном живом data file. 0, если живых data files нет |
 | `iceberg_table_partition_skew_ratio` | gauge | max / среднее по байтам партиций. 0, если у snapshot нет байт data files |
 | `iceberg_table_delete_file_bytes` | gauge | байты живых delete-файлов. Label `content`: `position` или `equality`. Серия есть, когда `DeleteManifests` включён и скан успешен. Счётчики delete в snapshot summary от этого скана не зависят |
 | `iceberg_table_manifest_cache_age_seconds` | gauge | секунды с момента расчёта file-level кэша этой таблицы. Публикуется вместе с успешным агрегатом |

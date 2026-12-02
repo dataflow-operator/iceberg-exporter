@@ -584,7 +584,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Строка открывает свежесть, компакцию и настройки с тем же namespace Iceberg. Пустые, старше 30 суток, мелкие файлы, skew и ошибки scrape — число таблиц.",
+      "description": "Строка открывает свежесть, компакцию и настройки с тем же namespace Iceberg. Пустые, старше 30 суток, мелкие файлы, skew и ошибки scrape — число таблиц. Активные файлы — data files текущего snapshot. Средний размер — сумма байт / сумма data files. Snapshot — сумма iceberg_table_snapshots. Доля мелких — сумма small_files_ratio * data_files / сумма data files по таблицам, где ratio уже есть.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -637,7 +637,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "Trend #tables$|Trend #empty$|Trend #old$|Trend #small$|Trend #skew$|Trend #errors$|Trend #files$|Trend #records$"
+              "options": "Trend #tables$|Trend #empty$|Trend #old$|Trend #small$|Trend #skew$|Trend #errors$|Trend #files$|Trend #records$|Trend #snapshots$"
             },
             "properties": [
               {
@@ -678,7 +678,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "Trend #bytes$"
+              "options": "Trend #bytes$|Trend #avg$"
             },
             "properties": [
               {
@@ -710,6 +710,51 @@
                     {
                       "color": "green",
                       "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "Trend #smallshare$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "gradient"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.5
                     }
                   ]
                 }
@@ -782,6 +827,39 @@
           "instant": true,
           "range": false,
           "refId": "files"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (exported_namespace) (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_files_size_bytes{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"})) / clamp_min(sum by (exported_namespace) (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"})), 1)",
+          "instant": true,
+          "range": false,
+          "refId": "avg"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (exported_namespace) (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_snapshots{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}))",
+          "instant": true,
+          "range": false,
+          "refId": "snapshots"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (exported_namespace) (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_small_files_ratio{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) * on (exported_namespace, catalog, ref, namespace, table) max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"})) / clamp_min(sum by (exported_namespace) (max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_data_files{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"}) and on (exported_namespace, catalog, ref, namespace, table) max by (exported_namespace, catalog, ref, namespace, table) (iceberg_table_small_files_ratio{exported_namespace=~\"$exported_namespace\",catalog=~\"$catalog\",ref=~\"$ref\"})), 1)",
+          "instant": true,
+          "range": false,
+          "refId": "smallshare"
         },
         {
           "datasource": {
@@ -871,7 +949,10 @@
               "Trend #tables": "таблицы",
               "Trend #bytes": "байты",
               "Trend #records": "records",
-              "Trend #files": "файлы",
+              "Trend #files": "активные файлы",
+              "Trend #avg": "средний размер",
+              "Trend #snapshots": "snapshot",
+              "Trend #smallshare": "доля мелких",
               "Trend #empty": "пустые",
               "Trend #old": "старше 30 суток",
               "Trend #small": "мелкие файлы",

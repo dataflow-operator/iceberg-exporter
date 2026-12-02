@@ -323,6 +323,67 @@ func TestGrafanaDashboards(t *testing.T) {
 		!strings.Contains(empty.Targets[0].Expr, "== 0") {
 		t.Fatalf("empty tables panel = %s %s", empty.Type, empty.Targets[0].Expr)
 	}
+	unpartitioned := health.panelByTitle(t, "Непартиционированные, top 20")
+	if unpartitioned.Type != "barchart" || len(unpartitioned.Targets) != 1 {
+		t.Fatalf("unpartitioned panel = %s targets %d", unpartitioned.Type, len(unpartitioned.Targets))
+	}
+	unpartitionedExpr := unpartitioned.Targets[0].Expr
+	for _, piece := range []string{
+		"topk(20,",
+		"max by (exported_namespace, catalog, ref, namespace, table)",
+		"iceberg_table_files_size_bytes",
+		"iceberg_table_partition_fields",
+		"== 0",
+		`exported_namespace=~"$exported_namespace"`,
+	} {
+		if !strings.Contains(unpartitionedExpr, piece) {
+			t.Fatalf("unpartitioned top missing %s: %s", piece, unpartitionedExpr)
+		}
+	}
+	if unpartitioned.Targets[0].LegendFormat != "{{exported_namespace}}.{{table}}" || !panelLinksTable(unpartitioned) {
+		t.Fatal("unpartitioned top lost the table legend or data link")
+	}
+
+	summary := overview.panelByTitle(t, "Сводка по namespace")
+	if summary.Type != "table" {
+		t.Fatalf("namespace summary type %s", summary.Type)
+	}
+	summaryByRef := map[string]string{}
+	for _, target := range summary.Targets {
+		summaryByRef[target.RefID] = target.Expr
+	}
+	for _, refID := range []string{"files", "avg", "snapshots", "smallshare"} {
+		expr, ok := summaryByRef[refID]
+		if !ok {
+			t.Fatalf("namespace summary missing %s", refID)
+		}
+		if !strings.Contains(expr, "sum by (exported_namespace)") || !strings.Contains(expr, "max by (exported_namespace, catalog, ref, namespace, table)") {
+			t.Fatalf("namespace summary %s does not roll up one series per table: %s", refID, expr)
+		}
+	}
+	if !strings.Contains(summaryByRef["files"], "iceberg_table_data_files") {
+		t.Fatal("namespace summary active files are not data files")
+	}
+	if !strings.Contains(summaryByRef["avg"], "iceberg_table_files_size_bytes") || !strings.Contains(summaryByRef["avg"], "clamp_min") || !strings.Contains(summaryByRef["avg"], "iceberg_table_data_files") {
+		t.Fatalf("namespace summary avg = %s", summaryByRef["avg"])
+	}
+	if !strings.Contains(summaryByRef["snapshots"], "iceberg_table_snapshots") {
+		t.Fatalf("namespace summary snapshots = %s", summaryByRef["snapshots"])
+	}
+	if !strings.Contains(summaryByRef["smallshare"], "iceberg_table_small_files_ratio") || !strings.Contains(summaryByRef["smallshare"], "iceberg_table_data_files") {
+		t.Fatalf("namespace summary small-file share = %s", summaryByRef["smallshare"])
+	}
+	var summaryRename string
+	for _, tr := range summary.Transformations {
+		if tr.ID == "organize" {
+			summaryRename = string(tr.Options)
+		}
+	}
+	for _, column := range []string{"активные файлы", "средний размер", "snapshot", "доля мелких"} {
+		if !strings.Contains(summaryRename, column) {
+			t.Fatalf("namespace summary rename missing %s", column)
+		}
+	}
 
 	tableExpr := strings.Join(exprs(table), "\n")
 	if strings.Count(tableExpr, "histogram_quantile(") != 2 {
@@ -580,6 +641,43 @@ func TestGrafanaDashboards(t *testing.T) {
 	if compaction.panelByTitle(t, "Кэш старше 2 ч").Type != "gauge" {
 		t.Fatal("compaction cache age is not a gauge")
 	}
+	smallAvg := compaction.panelByTitle(t, "Средний файл ниже 100 МиБ")
+	if smallAvg.Type != "table" {
+		t.Fatalf("100 MiB table type %s", smallAvg.Type)
+	}
+	smallAvgExpr := strings.Join(panelExprs(smallAvg), "\n")
+	for _, piece := range []string{
+		"iceberg_table_files_size_bytes / clamp_min(iceberg_table_data_files, 1) < 104857600",
+		"iceberg_table_data_files > 2",
+		"iceberg_table_files_size_bytes",
+		"label_join",
+	} {
+		if !strings.Contains(smallAvgExpr, piece) {
+			t.Fatalf("100 MiB table missing %s", piece)
+		}
+	}
+	if strings.Contains(smallAvgExpr, "last_compacted") || strings.Contains(smallAvgExpr, "iceberg_table_last_snapshot_info") {
+		t.Fatal("100 MiB table includes a compaction timestamp the exporter does not have")
+	}
+	skewCut := compaction.panelByTitle(t, "Перекос, ratio от 30")
+	if skewCut.Type != "table" {
+		t.Fatalf("skew cutoff table type %s", skewCut.Type)
+	}
+	skewCutExpr := strings.Join(panelExprs(skewCut), "\n")
+	for _, piece := range []string{
+		"iceberg_table_partition_skew_ratio >= 30",
+		"iceberg_table_partition_bytes_max >= 31457280",
+		"iceberg_table_files_size_bytes",
+		"iceberg_table_partitions",
+	} {
+		if !strings.Contains(skewCutExpr, piece) {
+			t.Fatalf("skew cutoff table missing %s", piece)
+		}
+	}
+	alertSkew := compaction.panelByTitle(t, "Таблицы с перекосом")
+	if !strings.Contains(strings.Join(panelExprs(alertSkew), "\n"), "iceberg_table_partition_skew_ratio > 10") {
+		t.Fatal("alert skew table lost the ratio > 10 filter")
+	}
 	capExpr := strings.Join(exprs(capacity), "\n")
 	if !strings.Contains(capExpr, "[7d]") || strings.Contains(capExpr, "[14d]") || !strings.Contains(capExpr, "iceberg_tables") {
 		t.Fatal("capacity anchor is not 7d")
@@ -788,13 +886,19 @@ func exprs(dash dashboard) []string {
 	var walk func([]dashPanel)
 	walk = func(panels []dashPanel) {
 		for _, p := range panels {
-			for _, target := range p.Targets {
-				out = append(out, target.Expr)
-			}
+			out = append(out, panelExprs(p)...)
 			walk(p.Panels)
 		}
 	}
 	walk(dash.Panels)
+	return out
+}
+
+func panelExprs(panel dashPanel) []string {
+	out := make([]string, 0, len(panel.Targets))
+	for _, target := range panel.Targets {
+		out = append(out, target.Expr)
+	}
 	return out
 }
 
